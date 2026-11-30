@@ -121,6 +121,7 @@ import { Route as ApiChatwootWebhookRouteImport } from './routes/api/chatwoot.we
 import { Route as ApiIngestDatasetRouteImport } from './routes/api/ingest.dataset'
 import { Route as ApiLandingAttributionEventsRouteImport } from './routes/api/landing-attribution.events'
 import { Route as ApiLandingAttributionSummaryRouteImport } from './routes/api/landing-attribution.summary'
+import { Route as ApiMIdRouteImport } from './routes/api/m.$id'
 import { Route as ApiMetaCatalogReconcileRouteImport } from './routes/api/meta.catalog-reconcile'
 import { Route as ApiMetaCredentialHealthRouteImport } from './routes/api/meta.credential-health'
 import { Route as ApiMetaLeadgenWebhookRouteImport } from './routes/api/meta.leadgen-webhook'
@@ -725,6 +726,11 @@ const ApiLandingAttributionSummaryRoute =
     path: '/api/landing-attribution/summary',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiMIdRoute = ApiMIdRouteImport.update({
+  id: '/api/m/$id',
+  path: '/api/m/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMetaCatalogReconcileRoute = ApiMetaCatalogReconcileRouteImport.update({
   id: '/api/meta/catalog-reconcile',
   path: '/api/meta/catalog-reconcile',
@@ -979,6 +985,7 @@ export interface FileRoutesByFullPath {
   '/api/ingest/dataset': typeof ApiIngestDatasetRoute
   '/api/landing-attribution/events': typeof ApiLandingAttributionEventsRoute
   '/api/landing-attribution/summary': typeof ApiLandingAttributionSummaryRoute
+  '/api/m/$id': typeof ApiMIdRoute
   '/api/meta/catalog-reconcile': typeof ApiMetaCatalogReconcileRoute
   '/api/meta/credential-health': typeof ApiMetaCredentialHealthRoute
   '/api/meta/leadgen-webhook': typeof ApiMetaLeadgenWebhookRoute
@@ -1120,6 +1127,7 @@ export interface FileRoutesByTo {
   '/api/ingest/dataset': typeof ApiIngestDatasetRoute
   '/api/landing-attribution/events': typeof ApiLandingAttributionEventsRoute
   '/api/landing-attribution/summary': typeof ApiLandingAttributionSummaryRoute
+  '/api/m/$id': typeof ApiMIdRoute
   '/api/meta/catalog-reconcile': typeof ApiMetaCatalogReconcileRoute
   '/api/meta/credential-health': typeof ApiMetaCredentialHealthRoute
   '/api/meta/leadgen-webhook': typeof ApiMetaLeadgenWebhookRoute
@@ -1262,6 +1270,7 @@ export interface FileRoutesById {
   '/api/ingest/dataset': typeof ApiIngestDatasetRoute
   '/api/landing-attribution/events': typeof ApiLandingAttributionEventsRoute
   '/api/landing-attribution/summary': typeof ApiLandingAttributionSummaryRoute
+  '/api/m/$id': typeof ApiMIdRoute
   '/api/meta/catalog-reconcile': typeof ApiMetaCatalogReconcileRoute
   '/api/meta/credential-health': typeof ApiMetaCredentialHealthRoute
   '/api/meta/leadgen-webhook': typeof ApiMetaLeadgenWebhookRoute
@@ -1405,6 +1414,7 @@ export interface FileRouteTypes {
     | '/api/ingest/dataset'
     | '/api/landing-attribution/events'
     | '/api/landing-attribution/summary'
+    | '/api/m/$id'
     | '/api/meta/catalog-reconcile'
     | '/api/meta/credential-health'
     | '/api/meta/leadgen-webhook'
@@ -1546,6 +1556,7 @@ export interface FileRouteTypes {
     | '/api/ingest/dataset'
     | '/api/landing-attribution/events'
     | '/api/landing-attribution/summary'
+    | '/api/m/$id'
     | '/api/meta/catalog-reconcile'
     | '/api/meta/credential-health'
     | '/api/meta/leadgen-webhook'
@@ -1687,6 +1698,7 @@ export interface FileRouteTypes {
     | '/api/ingest/dataset'
     | '/api/landing-attribution/events'
     | '/api/landing-attribution/summary'
+    | '/api/m/$id'
     | '/api/meta/catalog-reconcile'
     | '/api/meta/credential-health'
     | '/api/meta/leadgen-webhook'
@@ -1829,6 +1841,7 @@ export interface RootRouteChildren {
   ApiIngestDatasetRoute: typeof ApiIngestDatasetRoute
   ApiLandingAttributionEventsRoute: typeof ApiLandingAttributionEventsRoute
   ApiLandingAttributionSummaryRoute: typeof ApiLandingAttributionSummaryRoute
+  ApiMIdRoute: typeof ApiMIdRoute
   ApiMetaCatalogReconcileRoute: typeof ApiMetaCatalogReconcileRoute
   ApiMetaCredentialHealthRoute: typeof ApiMetaCredentialHealthRoute
   ApiMetaLeadgenWebhookRoute: typeof ApiMetaLeadgenWebhookRoute
@@ -2644,6 +2657,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLandingAttributionSummaryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/m/$id': {
+      id: '/api/m/$id'
+      path: '/api/m/$id'
+      fullPath: '/api/m/$id'
+      preLoaderRoute: typeof ApiMIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/meta/catalog-reconcile': {
       id: '/api/meta/catalog-reconcile'
       path: '/api/meta/catalog-reconcile'
@@ -2950,6 +2970,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIngestDatasetRoute: ApiIngestDatasetRoute,
   ApiLandingAttributionEventsRoute: ApiLandingAttributionEventsRoute,
   ApiLandingAttributionSummaryRoute: ApiLandingAttributionSummaryRoute,
+  ApiMIdRoute: ApiMIdRoute,
   ApiMetaCatalogReconcileRoute: ApiMetaCatalogReconcileRoute,
   ApiMetaCredentialHealthRoute: ApiMetaCredentialHealthRoute,
   ApiMetaLeadgenWebhookRoute: ApiMetaLeadgenWebhookRoute,

@@ -45,6 +45,8 @@ const PUBLIC_PREFIXES = [
   "/api/ingest/",
   // Pricing endpoints for other Engosoft services enforce INTERNAL_API_SECRET themselves.
   "/api/prices/",
+  // Short media links redirect only to creative URLs the MCP already returned (mcp-short-media).
+  "/api/m/",
   "/assets/",
   "/_build/",
   "/landing-attribution/",
