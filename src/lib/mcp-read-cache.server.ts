@@ -89,8 +89,14 @@ export function commonPeriods(at: Date): { from: string; to: string }[] {
   const prevY = m === 1 ? y - 1 : y;
   const prevM = m === 1 ? 12 : m - 1;
   const prevLast = new Date(Date.UTC(prevY, prevM, 0)).getUTCDate();
+  // Yesterday in Cairo, from the calendar date (no clock arithmetic across DST).
+  const [, , d] = day.split("-").map(Number) as [number, number, number];
+  const yesterday = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
   return [
     { from: `${y}-${pad(m)}-01`, to: day },
     { from: `${prevY}-${pad(prevM)}-01`, to: `${prevY}-${pad(prevM)}-${pad(prevLast)}` },
+    // "امبارح" and "running since yesterday" are the agent's most common short periods.
+    { from: yesterday, to: yesterday },
+    { from: yesterday, to: day },
   ];
 }
