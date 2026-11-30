@@ -21,6 +21,10 @@ import { SLICE_INPUT_PROPERTIES, sliceJson } from "./mcp-json-slice";
 import { issuePnlCookie, pnlGuardApplies } from "./profitability-access.server";
 import { issueRevenueSessionCookie, revenueGuardApplies } from "./revenue-access.server";
 import { LEAD_OWNERSHIP_INTERPRETATION } from "./lead-ownership-audit";
+import { commonPeriods, createReadCache, readKey } from "./mcp-read-cache.server";
+
+/** Agent reads within ten minutes share one answer; see mcp-read-cache.server.ts. */
+const readCache = createReadCache({ ttlMs: 10 * 60_000, max: 300 });
 
 /**
  * Where internal reads go. Over loopback when the port is known, so the
@@ -87,6 +91,86 @@ async function fullRead(origin: string, path: string, params: URLSearchParams) {
     );
   }
   return { status: response.status, body: (await response.json()) as unknown };
+}
+
+/** `fullRead` through the read cache; only HTTP 200 answers are kept. */
+function cachedFullRead(origin: string, path: string, params: URLSearchParams) {
+  const key = readKey({ get: path, params: Object.fromEntries(params) });
+  return readCache.read(
+    key,
+    () => fullRead(origin, path, params),
+    (r) => r.status === 200,
+  );
+}
+
+/** `readSurface` through the read cache; only complete ("OK") answers are kept. */
+function cachedSurfaceRead(
+  origin: string,
+  q: {
+    surfaceId: string;
+    operation: string;
+    view: string | null;
+    params: URLSearchParams;
+    lang: "ar" | "en";
+  },
+) {
+  const key = readKey({ ...q, params: Object.fromEntries(q.params) });
+  return readCache.read(
+    key,
+    () => readSurface({ ...q, origin, fetchImpl: serviceFetch }),
+    (r) => r.status === "OK",
+  );
+}
+
+/**
+ * Keeps the reads the agent makes most already in memory: the overview, the
+ * team and salesperson boards, courses, campaigns and ads, for this month so
+ * far and last month. Starts on the first agent read, so a dashboard nobody
+ * asks through MCP does no extra work. Each pass is sequential, to stay light
+ * on Odoo; the interval is shorter than the cache's ten minutes.
+ */
+let warming: ReturnType<typeof setInterval> | null = null;
+function startWarming(origin: string) {
+  // Off in tests (stubbed fetch) and when NOD_MCP_WARM=off.
+  if (warming || process.env.NOD_MCP_WARM === "off" || process.env.VITEST) return;
+  const pass = async () => {
+    for (const period of commonPeriods(new Date())) {
+      const params = () => new URLSearchParams(period);
+      const reads: (() => Promise<unknown>)[] = [
+        () =>
+          cachedSurfaceRead(origin, {
+            surfaceId: "overview",
+            operation: "summary",
+            view: null,
+            params: params(),
+            lang: "ar",
+          }),
+        () =>
+          cachedSurfaceRead(origin, {
+            surfaceId: "teams",
+            operation: "list",
+            view: "agents",
+            params: params(),
+            lang: "ar",
+          }),
+        () =>
+          cachedSurfaceRead(origin, {
+            surfaceId: "courses",
+            operation: "list",
+            view: null,
+            params: params(),
+            lang: "ar",
+          }),
+        () => cachedFullRead(origin, "/api/campaigns", params()),
+        () => cachedFullRead(origin, "/api/ads-creatives", params()),
+      ];
+      for (const read of reads) await read().catch(() => undefined);
+    }
+  };
+  warming = setInterval(() => void pass(), 8 * 60_000);
+  warming.unref?.();
+  // The first pass waits a little, so it does not compete with the read that started it.
+  setTimeout(() => void pass(), 15_000).unref?.();
 }
 
 const listEndpoints: McpTool = {
@@ -162,7 +246,9 @@ const getEndpoint: McpTool = {
     for (const [key, value] of Object.entries((raw ?? {}) as Record<string, unknown>)) {
       if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
     }
-    const { status, body } = await fullRead(originOf(request), match.path, params);
+    const origin = originOf(request);
+    startWarming(origin);
+    const { status, body } = await cachedFullRead(origin, match.path, params);
     const slice = sliceJson(body, {
       path: typeof args.path === "string" ? args.path : "",
       offset: typeof args.offset === "number" ? args.offset : undefined,
@@ -277,14 +363,14 @@ const read: McpTool = {
     for (const [key, value] of Object.entries((filters ?? {}) as Record<string, unknown>)) {
       if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
     }
-    const result = await readSurface({
+    const origin = originOf(request);
+    startWarming(origin);
+    const result = await cachedSurfaceRead(origin, {
       surfaceId: str(args, "surface", true),
       operation: str(args, "operation") || "summary",
       view: str(args, "view") || null,
       params,
-      origin: originOf(request),
       lang: str(args, "lang") === "en" ? "en" : "ar",
-      fetchImpl: serviceFetch,
     });
     if (result.status === "UNKNOWN_ENTITY") {
       throw new McpToolError(`${result.reason} Call insights_list_surfaces for valid ids.`);
@@ -311,6 +397,7 @@ const refresh: McpTool = {
       headers: { accept: "application/json" },
     });
     if (!response.ok) throw new McpToolError(`Refresh failed with HTTP ${response.status}.`);
+    readCache.clear();
     return (await response.json()) as Record<string, unknown>;
   },
 };
