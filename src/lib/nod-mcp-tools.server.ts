@@ -19,6 +19,7 @@ import {
 } from "./nod-mcp-catalog";
 import { SLICE_INPUT_PROPERTIES, selectPath, sliceJson } from "./mcp-json-slice";
 import { ROW_QUERY_INPUT_PROPERTIES, queryRows, type RowQuery } from "./mcp-row-query";
+import { publicOrigin, shortenMediaFields } from "./mcp-short-media.server";
 import { issuePnlCookie, pnlGuardApplies } from "./profitability-access.server";
 import { issueRevenueSessionCookie, revenueGuardApplies } from "./revenue-access.server";
 import { LEAD_OWNERSHIP_INTERPRETATION } from "./lead-ownership-audit";
@@ -286,6 +287,9 @@ const getEndpoint: McpTool = {
       limit: typeof args.limit === "number" ? args.limit : undefined,
     });
     if (querying) Object.assign(slice, { path, matched });
+    // A list page an agent will quote: long creative URLs become short links (mcp-short-media).
+    if (querying && Array.isArray(slice.data))
+      slice.data = shortenMediaFields(slice.data, publicOrigin(request));
     const audit =
       body && typeof body === "object" && "ownershipAudit" in body
         ? (body as Record<string, unknown>).ownershipAudit
