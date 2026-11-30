@@ -17,7 +17,8 @@ import {
   STANDARD_FILTERS,
   matchNodEndpoint,
 } from "./nod-mcp-catalog";
-import { SLICE_INPUT_PROPERTIES, sliceJson } from "./mcp-json-slice";
+import { SLICE_INPUT_PROPERTIES, selectPath, sliceJson } from "./mcp-json-slice";
+import { ROW_QUERY_INPUT_PROPERTIES, queryRows, type RowQuery } from "./mcp-row-query";
 import { issuePnlCookie, pnlGuardApplies } from "./profitability-access.server";
 import { issueRevenueSessionCookie, revenueGuardApplies } from "./revenue-access.server";
 import { LEAD_OWNERSHIP_INTERPRETATION } from "./lead-ownership-audit";
@@ -214,7 +215,7 @@ const getEndpoint: McpTool = {
   name: "insights_get",
   title: "Read any dashboard endpoint in full",
   description:
-    "Reads one endpoint from insights_list_endpoints in full, paged when large. For owner/assignment/contact questions read ownershipAudit and interpretationRules first: missing current owner never proves never-assigned or never-contacted; Lost duplicate reasons must be separated from open unowned leads. Large answers return an outline; read parts with path and page with offset/limit.",
+    'Reads one endpoint from insights_list_endpoints in full, paged when large. For owner/assignment/contact questions read ownershipAudit and interpretationRules first: missing current owner never proves never-assigned or never-contacted; Lost duplicate reasons must be separated from open unowned leads. Large answers return an outline; read parts with path and page with offset/limit. To find items in a long list, pass where (e.g. {"status":"ACTIVE"}), fields and sort with that path: one call returns the matching items, sorted, with only the fields asked for, and `matched` says how many there are.',
   inputSchema: {
     type: "object",
     properties: {
@@ -229,6 +230,7 @@ const getEndpoint: McpTool = {
         additionalProperties: { type: ["string", "number", "boolean"] },
       },
       ...SLICE_INPUT_PROPERTIES,
+      ...ROW_QUERY_INPUT_PROPERTIES,
     },
     required: ["endpoint"],
     additionalProperties: false,
@@ -249,11 +251,41 @@ const getEndpoint: McpTool = {
     const origin = originOf(request);
     startWarming(origin);
     const { status, body } = await cachedFullRead(origin, match.path, params);
-    const slice = sliceJson(body, {
-      path: typeof args.path === "string" ? args.path : "",
+    const path = typeof args.path === "string" ? args.path : "";
+    const query: RowQuery = {
+      where:
+        args.where && typeof args.where === "object" && !Array.isArray(args.where)
+          ? (args.where as RowQuery["where"])
+          : undefined,
+      fields: Array.isArray(args.fields)
+        ? args.fields.filter((f): f is string => typeof f === "string")
+        : undefined,
+      sort:
+        args.sort && typeof args.sort === "object" ? (args.sort as RowQuery["sort"]) : undefined,
+    };
+    const querying = Boolean(query.where || query.fields?.length || query.sort);
+    let target: unknown = body;
+    let matched: number | undefined;
+    if (querying) {
+      const list = selectPath(body, path);
+      if (!list.found || !Array.isArray(list.value))
+        throw new McpToolError(
+          `where, fields and sort need "path" to point at a list (got ${path || "the root"}).`,
+        );
+      try {
+        const rows = queryRows(list.value, query);
+        matched = rows.length;
+        target = rows;
+      } catch (error) {
+        throw new McpToolError(error instanceof Error ? error.message : String(error));
+      }
+    }
+    const slice = sliceJson(target, {
+      path: querying ? "" : path,
       offset: typeof args.offset === "number" ? args.offset : undefined,
       limit: typeof args.limit === "number" ? args.limit : undefined,
     });
+    if (querying) Object.assign(slice, { path, matched });
     const audit =
       body && typeof body === "object" && "ownershipAudit" in body
         ? (body as Record<string, unknown>).ownershipAudit
