@@ -15,8 +15,8 @@ describe("December Plan - Mahfouz", () => {
     expect(roster).toHaveLength(24);
     expect(roster.filter((row) => row.target > 0)).toHaveLength(20);
     expect(result.units.map((unit) => [unit.key, unit.target])).toEqual([
-      ["bahaa", 75000],
-      ["asmaa", 52000],
+      ["bahaa", 70500],
+      ["asmaa", 56500],
     ]);
     expect(
       result.units.flatMap((unit) =>
@@ -24,9 +24,9 @@ describe("December Plan - Mahfouz", () => {
       ),
     ).toEqual([
       ["bahaa-ramadan", 44500, 6],
-      ["ahmed-saeed", 30500, 6],
+      ["ahmed-saeed", 26000, 5],
       ["nader-aziz", 52000, 8],
-      ["asmaa-fathy", 0, 4],
+      ["asmaa-fathy", 4500, 5],
     ]);
     expect(result.target).toBe(127000);
     expect(result.unassigned).toEqual([]);
@@ -35,15 +35,14 @@ describe("December Plan - Mahfouz", () => {
   it("keeps the source's moves and exact employee attribution without copying old quotas", () => {
     expect(targetIndexForMonth("2026-12").duplicates).toEqual([]);
     expect(targetsByPerson().duplicates).toEqual([]);
-    for (const id of [
-      "602",
-      "630",
-      "635",
-      "sara.abdullah@engosoft.com",
-      "workbook:solaf-ali",
-      "workbook:radwa-samah",
-    ])
+    for (const id of ["602", "630", "635", "sara.abdullah@engosoft.com", "workbook:radwa-samah"])
       expect(byId.get(id)?.teamLeader).toBe("Ahmed Saeed");
+    expect(byId.get("workbook:solaf-ali")).toMatchObject({
+      target: 4500,
+      teamLeader: "Asmaa Fathy",
+      supervisor: "Asmaa Fathy",
+    });
+    expect(byId.get("workbook:solaf-ali")?.note).toContain("تصحيح إداري");
     for (const id of ["235", "597", "292", "378"])
       expect(byId.get(id)).toMatchObject({ target: 4500, teamLeader: "Nader Aziz" });
     expect(byId.get("632")).toMatchObject({ target: 10000, teamLeader: "Nader Aziz" });

@@ -570,7 +570,8 @@ const DECEMBER_PLAN: [string, number, string, string, string][] = [
   ["602", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
   ["635", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
   ["sara.abdullah@engosoft.com", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
-  ["workbook:solaf-ali", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
+  // Management correction after publication: return Solaf to Asmaa's team.
+  ["workbook:solaf-ali", 4500, "Asmaa Fathy", "Asmaa Fathy", DECEMBER_TECHNICAL],
   ["workbook:radwa-samah", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
   ["558", 8000, "Nader Aziz", "Asmaa Fathy", DECEMBER_CERTIFICATES],
   ["632", 10000, "Nader Aziz", "Asmaa Fathy", `Website · ${DECEMBER_CERTIFICATES}`],
@@ -607,7 +608,9 @@ SALES_TARGETS["2026-12"] = [
       target,
       teamLeader,
       supervisor,
-      note: `December Plan - Mahfouz.xlsx · Dec Plan · ${scope}`,
+      note: `December Plan - Mahfouz.xlsx · Dec Plan · ${scope}${
+        employeeId === "workbook:solaf-ali" ? " · تصحيح إداري: فريق أسماء فتحي" : ""
+      }`,
     };
   }),
   ...SALES_TARGETS["2026-11"]
