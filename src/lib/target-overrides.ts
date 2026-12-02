@@ -17,13 +17,14 @@ export interface TargetOverride {
 // Edits made after its publication must continue to work normally.
 export const OCTOBER_WORKBOOK_PUBLISHED_AT = "2026-10-03T19:23:00Z";
 export const NOVEMBER_WORKBOOK_PUBLISHED_AT = "2026-11-05T13:32:00Z";
+export const DECEMBER_WORKBOOK_PUBLISHED_AT = "2026-12-02T10:53:00Z";
+const WORKBOOK_PUBLICATIONS: Partial<Record<string, string>> = {
+  "2026-10": OCTOBER_WORKBOOK_PUBLISHED_AT,
+  "2026-11": NOVEMBER_WORKBOOK_PUBLISHED_AT,
+  "2026-12": DECEMBER_WORKBOOK_PUBLISHED_AT,
+};
 export function isCurrentTargetOverride(row: TargetOverride): boolean {
-  const publishedAt =
-    row.month === "2026-10"
-      ? OCTOBER_WORKBOOK_PUBLISHED_AT
-      : row.month === "2026-11"
-        ? NOVEMBER_WORKBOOK_PUBLISHED_AT
-        : "";
+  const publishedAt = WORKBOOK_PUBLICATIONS[row.month];
   return !publishedAt || row.updatedAt >= publishedAt;
 }
 

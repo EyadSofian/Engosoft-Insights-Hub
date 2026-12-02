@@ -554,6 +554,74 @@ SALES_TARGETS["2026-11"] = [
     })),
 ];
 
+// December Plan - Mahfouz.xlsx, "Dec Plan" A2:E30. The detailed roster and
+// declared team/unit subtotals reconcile to $127,000. The tier estimate at J5
+// uses $8,000 rather than the $10,000 Website quota separately set in B18.
+const DECEMBER_CERTIFICATES = "CFM · PMP · RMP · CMRP";
+const DECEMBER_TECHNICAL = "Décor · BIM · Automotive";
+const DECEMBER_PLAN: [string, number, string, string, string][] = [
+  ["338", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
+  ["346", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
+  ["606", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
+  ["503", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
+  ["238", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
+  ["482", 4500, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_TECHNICAL],
+  ["630", 8000, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
+  ["602", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
+  ["635", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
+  ["sara.abdullah@engosoft.com", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
+  ["workbook:solaf-ali", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
+  ["workbook:radwa-samah", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
+  ["558", 8000, "Nader Aziz", "Asmaa Fathy", DECEMBER_CERTIFICATES],
+  ["632", 10000, "Nader Aziz", "Asmaa Fathy", `Website · ${DECEMBER_CERTIFICATES}`],
+  ["619", 8000, "Nader Aziz", "Asmaa Fathy", DECEMBER_CERTIFICATES],
+  ["631", 8000, "Nader Aziz", "Asmaa Fathy", DECEMBER_CERTIFICATES],
+  ["597", 4500, "Nader Aziz", "Asmaa Fathy", DECEMBER_TECHNICAL],
+  ["235", 4500, "Nader Aziz", "Asmaa Fathy", DECEMBER_TECHNICAL],
+  ["292", 4500, "Nader Aziz", "Asmaa Fathy", DECEMBER_TECHNICAL],
+  ["378", 4500, "Nader Aziz", "Asmaa Fathy", DECEMBER_TECHNICAL],
+  ["workbook:ahmed-salah-aboyazed", 0, "Asmaa Fathy", "Asmaa Fathy", "Resale"],
+  ["4290", 0, "Asmaa Fathy", "Asmaa Fathy", "Resale"],
+  ["642", 0, "Asmaa Fathy", "Asmaa Fathy", "Resale"],
+  ["335", 0, "Asmaa Fathy", "Asmaa Fathy", "2 leads per day"],
+];
+const decemberIds = new Set(DECEMBER_PLAN.map(([id]) => id));
+const decemberBasis = new Map(SALES_TARGETS["2026-11"].map((row) => [row.employeeId, row]));
+// Exact workbook name matched active hr.employee 4290. No linked Odoo login.
+decemberBasis.set(
+  "4290",
+  octoberRow("4290", "Ziad Ashraf Abdelwahab", 0, "Asmaa Fathy", "Asmaa Fathy"),
+);
+SALES_TARGETS["2026-12"] = [
+  ...DECEMBER_PLAN.map(([employeeId, target, teamLeader, supervisor, scope]): SalesTarget => {
+    const previous = decemberBasis.get(employeeId);
+    if (!previous) throw new Error(`December employee missing verified identity: ${employeeId}`);
+    return {
+      ...previous,
+      aliases: [
+        ...new Set([
+          ...previous.aliases,
+          ...(employeeId === "632" ? ["Mahmoud Hassan Elsayed Amer - Website"] : []),
+        ]),
+      ],
+      target,
+      teamLeader,
+      supervisor,
+      note: `December Plan - Mahfouz.xlsx · Dec Plan · ${scope}`,
+    };
+  }),
+  ...SALES_TARGETS["2026-11"]
+    .filter((row) => !decemberIds.has(row.employeeId))
+    .map((row) => ({
+      ...row,
+      aliases: [...row.aliases],
+      target: null,
+      teamLeader: "",
+      supervisor: "",
+      note: "غير مدرج في خطة ديسمبر؛ لا يوجد تارجت أو توزيع فريق منشور",
+    })),
+];
+
 /**
  * A month-keyed set of quotas. The seed below is the default; the server merges
  * PostgreSQL overrides on top and passes the result in, so every function here
