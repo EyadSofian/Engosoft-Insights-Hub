@@ -18,6 +18,7 @@ import {
   WalletCards,
 } from "lucide-react";
 import { MediaPlanActivityPanel } from "@/components/media-plan/MediaPlanActivityPanel";
+import { DecemberPlanDetails } from "@/components/media-plan/DecemberPlanDetails";
 import { MediaPlanEditor } from "@/components/media-plan/MediaPlanEditor";
 import { DetailPanel } from "@/components/DetailPanel";
 import {
@@ -237,7 +238,7 @@ function mediaPlanMetrics(
     leadTarget: {
       id: "media_plan.leadTarget",
       title:
-        P.month === "2026-10"
+        P.month === "2026-10" || P.month === "2026-12"
           ? A
             ? "تارجت ليدز الدورات"
             : "Course lead target"
@@ -248,13 +249,17 @@ function mediaPlanMetrics(
       tone: "sky",
       icon: <Target size={16} />,
       definition:
-        P.month === "2026-10"
+        P.month === "2026-12"
           ? A
-            ? "مجموع أهداف الدورات الست فقط. أهداف الموقع ويوتيوب والبراندينج تظهر مستقلة أسفلها؛ لا نجمعها هنا لأن مصادرها قد تتداخل."
-            : "Only the six course goals. Website, YouTube and branding are separate below; channels may overlap."
-          : A
-            ? "عدد العملاء المحتملين الذي تلتزم به الخطة هذا الشهر، من المدفوع ومن الأورجانيك والويبينار معًا."
-            : "The number of leads the plan commits to this month, paid and organic/webinar together.",
+            ? "هدف ليدز الدورات فقط. ليدز YouTube لها هدف منفصل في الأنشطة الإضافية."
+            : "The course lead goal only. YouTube leads have a separate activity target."
+          : P.month === "2026-10"
+            ? A
+              ? "مجموع أهداف الدورات الست فقط. أهداف الموقع ويوتيوب والبراندينج تظهر مستقلة أسفلها؛ لا نجمعها هنا لأن مصادرها قد تتداخل."
+              : "Only the six course goals. Website, YouTube and branding are separate below; channels may overlap."
+            : A
+              ? "عدد العملاء المحتملين الذي تلتزم به الخطة هذا الشهر، من المدفوع ومن الأورجانيك والويبينار معًا."
+              : "The number of leads the plan commits to this month, paid and organic/webinar together.",
       formula: A
         ? `${fmtNum(P.paidLeadTarget)} مدفوع + ${fmtNum(P.organicWebinarLeadTarget)} أورجانيك/ويبينار = ${fmtNum(P.leadTarget)}.`
         : `${fmtNum(P.paidLeadTarget)} paid + ${fmtNum(P.organicWebinarLeadTarget)} organic/webinar = ${fmtNum(P.leadTarget)}.`,
@@ -402,13 +407,21 @@ function mediaPlanMetrics(
     },
     salesTarget: {
       id: "media_plan.salesTarget",
-      title: A ? "تارجت المبيعات" : "Sales target",
+      title:
+        P.month === "2026-12"
+          ? (A ? "تارجت مبيعات الدورات" : "Course sales target")
+          : (A ? "تارجت المبيعات" : "Sales target"),
       value: fmtUSDFull(P.salesTargetUsd),
       tone: "mint",
       icon: <Landmark size={16} />,
-      definition: A
-        ? "الإيراد الذي تلتزم به الخطة هذا الشهر، مقابل ما تم تحصيله فعلًا حتى الآن."
-        : "The revenue the plan commits to this month, against what has actually been collected so far.",
+      definition:
+        P.month === "2026-12"
+          ? A
+            ? "تارجت الدورات من الملف، بدون إضافة هدف وحدة الموقع. المقارنة مع التحصيل المؤهل الحالي في الداشبورد، وليست تحصيلًا منفصلًا لكل وحدة."
+            : "The PDF's course sales target, excluding the separate Website Unit target. Compared with dashboard-wide eligible collections, not a unit-level collections split."
+          : A
+            ? "الإيراد الذي تلتزم به الخطة هذا الشهر، مقابل ما تم تحصيله فعلًا حتى الآن."
+            : "The revenue the plan commits to this month, against what has actually been collected so far.",
       formula: A
         ? `${fmtUSDFull(V.revenueUsd)} من ${fmtUSDFull(P.salesTargetUsd)} = ${ratioPct(V.salesAchievement)} بعد ${fmtNum(W.elapsed)} من ${fmtNum(W.days)} يوم.`
         : `${fmtUSDFull(V.revenueUsd)} of ${fmtUSDFull(P.salesTargetUsd)} = ${ratioPct(V.salesAchievement)} after ${fmtNum(W.elapsed)} of ${fmtNum(W.days)} days.`,
@@ -865,7 +878,9 @@ function MediaPlanPage() {
                     ? lang === "ar"
                       ? "الدورات الست فقط"
                       : "Six courses only"
-                    : "Paid + Organic/Webinar",
+                    : data.plan.month === "2026-12"
+                      ? (lang === "ar" ? "يوتيوب بتارجت منفصل" : "Separate YouTube target")
+                      : "Paid + Organic/Webinar",
               }}
             />
             {data.plan.month !== "2026-10" && (
@@ -905,6 +920,8 @@ function MediaPlanPage() {
               }}
             />
           </KpiRow>
+
+          {data.plan.month === "2026-12" && <DecemberPlanDetails lang={lang} />}
 
           {data.plan.status === "draft" && (
             <Notice tone="warning" icon={<TriangleAlert size={16} />}>
@@ -1711,7 +1728,9 @@ function DeliverableCard({
   const status = deliverableStatus(actual, row.target, elapsed, row.connected);
   const remaining = actual === null || !row.connected ? null : Math.max(0, row.target - actual);
   const label =
-    row.key === "website" ? (lang === "ar" ? "ليدز الموقع" : "Website leads") : row.label;
+    row.key === "website" && row.metric === "leads"
+      ? (lang === "ar" ? "ليدز الموقع" : "Website leads")
+      : row.label;
   const isManual = row.actualSource === "Manual month-to-date report";
   const unit =
     row.unit === "units" ? (lang === "ar" ? "وحدة غير محددة" : "unspecified units") : row.unit;

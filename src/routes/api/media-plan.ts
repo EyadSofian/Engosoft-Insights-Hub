@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  DECEMBER_2026_SOURCE,
   matchMediaPlanCourse,
   plannedCourseBudget,
   mediaPlanBudgetSummary,
@@ -460,6 +461,9 @@ export const Route = createFileRoute("/api/media-plan")({
           },
           storeError: source.error,
           sources: [
+            ...(plan.month === "2026-12"
+              ? [`December source PDF: ${DECEMBER_2026_SOURCE.filename}. Course sales, Website Unit sales and YouTube leads remain separate.`]
+              : []),
             ...(plan.month === "2026-11"
               ? [
                   "November 2026 White Friday media-plan image supplied by management; $1,000 envelope gap remains unallocated, with no invented owner assignment.",

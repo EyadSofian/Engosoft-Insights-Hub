@@ -308,7 +308,145 @@ export const MEDIA_PLANS: Record<string, MonthlyMediaPlan> = {
       },
     ],
   },
+  // December PDF targets are a fresh plan, not a copy of November. The PDF
+  // does not name owners or put YouTube/Website into the course denominator.
+  "2026-12": {
+    month: "2026-12",
+    status: "approved",
+    paidLeadTarget: 3_240,
+    organicWebinarLeadTarget: 0,
+    leadTarget: 3_240,
+    leadGenerationBudgetUsd: 19_350,
+    overallMarketingBudgetUsd: 21_550,
+    salesTargetUsd: 127_000,
+    courses: [
+      { key: "cfm", label: "CFM", targetLeads: 540, targetCpl: 10, owners: [] },
+      { key: "pmp", label: "PMP", targetLeads: 500, targetCpl: 7, owners: [] },
+      { key: "rmp", label: "RMP", targetLeads: 100, targetCpl: 7, owners: [] },
+      { key: "cmrp", label: "CMRP", targetLeads: 450, targetCpl: 6, owners: [] },
+      { key: "interior", label: "Décor (Interior)", targetLeads: 600, targetCpl: 6, owners: [] },
+      { key: "bim", label: "BIM", targetLeads: 450, targetCpl: 5, owners: [] },
+      { key: "automotive", label: "Automotive", targetLeads: 600, targetCpl: 2, owners: [] },
+    ],
+    additionalActivities: [
+      {
+        key: "website",
+        label: "Website Unit",
+        budgetUsd: 1_500,
+        category: "website",
+        metric: "custom",
+        target: 10_000,
+        unit: "USD sales",
+        actualSource: "manual_reported",
+        matchTerms: ["website", "web con", "web sign", "signup"],
+      },
+      {
+        key: "youtube",
+        label: "YouTube · Mechanical & Electrical",
+        budgetUsd: 500,
+        category: "paid_media",
+        metric: "leads",
+        target: 100,
+        unit: "leads",
+        actualSource: "manual_reported",
+        matchTerms: ["youtube"],
+      },
+      {
+        key: "branding",
+        label: "Branding · TikTok & Instagram",
+        budgetUsd: 200,
+        category: "organic",
+        matchTerms: ["branding", "awareness"],
+      },
+    ],
+  },
 };
+
+/** PDF page 2 and course channels, as published; never additional spend. */
+export const DECEMBER_2026_SOURCE = {
+  filename: "Engosoft_December_2026_Media_Plan--.pdf",
+  dailyCourseLeadsApprox: 108,
+  courseChannels: [
+    {
+      key: "cfm",
+      channels: ["Meta", "Google Search", "LinkedIn"],
+      tests: ["Google Search", "LinkedIn", "Saudi Page"],
+    },
+    {
+      key: "pmp",
+      channels: ["Meta", "TikTok", "Google Search"],
+      tests: ["TikTok", "Google Search"],
+    },
+    {
+      key: "rmp",
+      channels: ["Meta", "TikTok", "Google Search"],
+      tests: ["TikTok", "Google Search"],
+    },
+    { key: "cmrp", channels: ["Meta", "LinkedIn"], tests: ["LinkedIn"] },
+    { key: "interior", channels: ["Meta", "TikTok"], tests: ["Saudi Page", "TikTok"] },
+    {
+      key: "bim",
+      channels: ["Meta", "TikTok", "Google Search"],
+      tests: ["Google Search", "TikTok"],
+    },
+    { key: "automotive", channels: ["Meta", "TikTok"], tests: ["TikTok"] },
+  ],
+  markets: [
+    { en: "Saudi Arabia", ar: "السعودية", share: 80, budgetUsd: 15_480 },
+    { en: "Qatar", ar: "قطر", share: 10, budgetUsd: 1_935 },
+    { en: "Kuwait", ar: "الكويت", share: 10, budgetUsd: 1_935 },
+  ],
+  qualityTests: [
+    {
+      name: "TikTok Quality Test",
+      courses: "PMP · Décor",
+      budgetUsd: 600,
+      startDay: 2,
+      endDay: 15,
+      allocation: "courses",
+    },
+    {
+      name: "Google Search Test",
+      courses: "CFM · PMP · BIM",
+      budgetUsd: 900,
+      startDay: 1,
+      endDay: 31,
+      allocation: "courses",
+    },
+    {
+      name: "LinkedIn Quality Test",
+      courses: "CFM · CMRP",
+      budgetUsd: 700,
+      startDay: 2,
+      endDay: 22,
+      allocation: "courses",
+    },
+    {
+      name: "Engosoft Saudi Page Test",
+      courses: "CFM · Décor",
+      budgetUsd: 1_800,
+      startDay: 2,
+      endDay: 15,
+      allocation: "courses",
+    },
+    {
+      name: "YouTube Mech & Elec Test",
+      courses: "Mechanical · Electrical",
+      budgetUsd: 500,
+      startDay: 2,
+      endDay: 29,
+      allocation: "youtube",
+    },
+  ],
+  youtubeTargets: [
+    { course: "Mechanical", leads: 50 },
+    { course: "Electrical", leads: 50 },
+  ],
+  brandingAllocations: [
+    { platform: "TikTok", budgetUsd: 100 },
+    { platform: "Instagram", budgetUsd: 100 },
+  ],
+} as const;
 
 export const OCTOBER_2026_SOURCE = {
   image: "/media-plan/october-2026-source.png",

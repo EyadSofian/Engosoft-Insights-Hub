@@ -12,7 +12,7 @@ import {
 describe("November 2026 management media plan", () => {
   const plan = mediaPlanForMonth("2026-11");
   it("adds November without changing October or inventing website leads", () => {
-    expect(mediaPlanMonths()[0]).toBe("2026-11");
+    expect(mediaPlanMonths().slice(0, 2)).toEqual(["2026-12", "2026-11"]);
     expect(MEDIA_PLANS["2026-10"].paidLeadTarget).toBe(4176);
     expect(plan.status).toBe("draft");
     expect(plan.salesTargetUsd).toBe(140000);
