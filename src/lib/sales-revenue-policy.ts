@@ -26,13 +26,17 @@ export function isExcludedFromSalesRevenue(
   );
 }
 
-/** Exclude product code 1047 from dashboard sales populations, not from Odoo. */
+/** Exact Odoo internal references, not database record IDs. */
+export const DASHBOARD_SALES_EXCLUDED_PRODUCT_CODES = ["1047", "1073"] as const;
+const excludedProductCodes = new Set<string>(DASHBOARD_SALES_EXCLUDED_PRODUCT_CODES);
+
+/** Exclude these products from dashboard sales populations, not from Odoo. */
 export function isExcludedFromDashboardProduct(row: {
   product?: string;
   productCode?: string;
 }): boolean {
   const code = (row.productCode ?? "").trim();
-  if (code) return code === "1047";
+  if (code) return excludedProductCodes.has(code);
   const displayedCode = /^\[\s*([^\]]+)\s*\]/.exec((row.product ?? "").trim())?.[1]?.trim() ?? "";
-  return displayedCode === "1047";
+  return excludedProductCodes.has(displayedCode);
 }

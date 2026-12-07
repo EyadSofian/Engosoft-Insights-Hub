@@ -427,7 +427,7 @@ export const Route = createFileRoute("/api/management-review")({
             turnaround:
               "Mean calendar days from create date to documented close/won/lost date, closed leads with dates only.",
             revenue:
-              "Paid Accounting USD by payment date, with products 246 and 1047 excluded by the sales revenue policy. The invoice-date toggle does not redefine this collection metric.",
+              "Paid Accounting USD by payment date, excluding product ID 246 and product codes 1047 / 1073. The invoice-date toggle does not redefine this collection metric.",
             period:
               "Top-bar dates and supported filters apply. Legacy month is used only without explicit dates. The current window is not silently replaced by the previous month.",
             spend:

@@ -8,6 +8,7 @@ import {
   type M2O,
 } from "./odoo.server";
 import type { NetSalesKind, NetSalesLedgerGroup } from "./net-sales";
+import { DASHBOARD_SALES_EXCLUDED_PRODUCT_CODES } from "./sales-revenue-policy";
 
 interface OdooAccount {
   id: number;
@@ -78,6 +79,14 @@ export async function loadNetSalesLedger(
   }
   const companyIds = companies.map((company) => company.id);
   const companyById = new Map(companies.map((company) => [company.id, company]));
+  // Resolve archived variants too, so the same policy applies to prior months.
+  // Internal references are not the IDs stored on accounting move lines.
+  const excludedProducts = await searchRead<{ id: number }>(
+    "product.product",
+    [["default_code", "in", [...DASHBOARD_SALES_EXCLUDED_PRODUCT_CODES]]],
+    ["id"],
+    { context: companyContext({ allowed_company_ids: companyIds, active_test: false }) },
+  );
   const currencies = await searchRead<{ id: number; name: string }>(
     "res.currency",
     [["id", "in", companies.map((company) => company.currencyId)]],
@@ -114,14 +123,14 @@ export async function loadNetSalesLedger(
     ["date", "<=", to],
   ];
 
-  async function grouped(kind: NetSalesKind, productFilter?: [string, string, number]) {
+  async function grouped(kind: NetSalesKind, productFilters: unknown[][] = []) {
     const accountIds = idsByKind(kind === "certificate" ? "sales" : kind);
     if (!accountIds.length) return [];
     const domain = [
       ...baseDomain,
       ["account_id", "in", accountIds],
       ...(kind === "outputVat" ? [["move_id.move_type", "in", ["out_invoice", "out_refund"]]] : []),
-      ...(productFilter ? [productFilter] : []),
+      ...productFilters,
     ];
     const values = await odooCallWithPolicy<OdooGroupedLine[]>(
       "account.move.line",
@@ -153,8 +162,14 @@ export async function loadNetSalesLedger(
   }
 
   const [sales, certificate, otherIncome, gatewayFees, outputVat, rounding] = await Promise.all([
-    grouped("sales", ["product_id", "!=", EXCLUDED_CERTIFICATE_PRODUCT_ID]),
-    grouped("certificate", ["product_id", "=", EXCLUDED_CERTIFICATE_PRODUCT_ID]),
+    grouped("sales", [
+      [
+        "product_id",
+        "not in",
+        [...new Set([EXCLUDED_CERTIFICATE_PRODUCT_ID, ...excludedProducts.map((row) => row.id)])],
+      ],
+    ]),
+    grouped("certificate", [["product_id", "=", EXCLUDED_CERTIFICATE_PRODUCT_ID]]),
     grouped("otherIncome"),
     grouped("gatewayFees"),
     grouped("outputVat"),

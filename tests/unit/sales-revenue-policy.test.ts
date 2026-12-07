@@ -40,17 +40,24 @@ describe("Sales revenue exclusion policy", () => {
 });
 
 describe("Dashboard product exclusion", () => {
-  it("removes exact product code 1047 from dashboard sales data", () => {
-    expect(isExcludedFromDashboardProduct({ productCode: "1047", product: "Course" })).toBe(true);
-    expect(isExcludedFromDashboardProduct({ product: "[1047] Course" })).toBe(true);
-    expect(isExcludedFromDashboardProduct({ productCode: " 1047 " })).toBe(true);
+  it.each(["1047", "1073"])("removes exact product code %s from dashboard sales data", (code) => {
+    expect(isExcludedFromDashboardProduct({ productCode: code, product: "Course" })).toBe(true);
+    expect(isExcludedFromDashboardProduct({ product: `[${code}] Course` })).toBe(true);
+    expect(isExcludedFromDashboardProduct({ productCode: ` ${code} ` })).toBe(true);
+    expect(isExcludedFromDashboardProduct({ productCode: `${code}0` })).toBe(false);
+    expect(isExcludedFromDashboardProduct({ product: `[${code}0] Course` })).toBe(false);
+    expect(
+      isExcludedFromDashboardProduct({ productCode: "CFM", product: `[${code}] Course` }),
+    ).toBe(false);
+    expect(isExcludedFromDashboardProduct({ product: `Course ${code}` })).toBe(false);
   });
 
   it("does not remove neighboring codes or unrelated revenue exclusions", () => {
-    expect(isExcludedFromDashboardProduct({ productCode: "10470", product: "Course" })).toBe(false);
-    expect(isExcludedFromDashboardProduct({ productCode: "CFM", product: "[1047] Course" })).toBe(false);
-    expect(isExcludedFromDashboardProduct({ product: "[10470] Course" })).toBe(false);
-    expect(isExcludedFromDashboardProduct({ product: "Course 1047" })).toBe(false);
     expect(isExcludedFromDashboardProduct({ productCode: "246" })).toBe(false);
+    expect(
+      isExcludedFromDashboardProduct({
+        product: "[1074] PMP - Professional Certificate Registration",
+      }),
+    ).toBe(false);
   });
 });

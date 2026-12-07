@@ -61,7 +61,7 @@ export const Route = createFileRoute("/api/accounting-net-sales")({
               model: "account.move.line",
               state: "posted",
               dateBasis: "journal_entry_date",
-              sales: "income accounts, credit less debit, excluding product 246",
+              sales: "income accounts, credit less debit, excluding Odoo product ID 246 and product codes 1047 / 1073",
               gatewayFees: "5121807 — platform collection expenses, debit less credit",
               vat: "2131006/2131007 — output VAT shown for reconciliation, not deducted twice",
               rounding: "40000016/40000017 — rounding write-offs monitored separately",

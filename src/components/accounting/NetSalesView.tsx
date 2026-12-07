@@ -83,8 +83,8 @@ export function NetSalesView() {
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
               {ar
-                ? "مبيعات النشاط بدون ضريبة القيمة المضافة، بعد خصم رسوم بوابات التحصيل والتقسيط المسجلة. شهادات المنتج 246 والإيرادات الأخرى خارج الرقم الرئيسي."
-                : "Operating sales excluding VAT, less posted payment-platform and installment collection fees. Product 246 certificates and other income are outside the headline."}
+                ? "مبيعات النشاط بدون ضريبة القيمة المضافة، بعد خصم رسوم بوابات التحصيل والتقسيط المسجلة. شهادات المنتج 246، وأكواد 1047 و1073، والإيرادات الأخرى خارج الرقم الرئيسي."
+                : "Operating sales excluding VAT, less posted payment-platform and installment collection fees. Product ID 246 certificates, product codes 1047 / 1073 and other income are outside the headline."}
             </p>
           </div>
           <div className="rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-xs leading-6 text-slate-200">

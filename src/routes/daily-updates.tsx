@@ -376,8 +376,8 @@ export function DailyUpdates() {
               </p>
               <p>
                 {ar
-                  ? "التحصيل: نفس بنود Accounting وفلاترها، بتاريخ الدفع؛ إشعار الخصم بتاريخ إصداره، والمنتج 1047 مستبعد حسب السياسة الحالية. ROAS = تحصيل الفترة ÷ صرف نفس الفترة؛ قد يكون البيع من ليد أقدم، فليس عائدًا سببيًا للإعلان. صرف الكورس بنفس إسناد صفحة الكورسات، وليس فاتورة مستقلة لكل كورس."
-                  : "Collections: the same Accounting lines and filters, by payment date; credit notes use issue date. Product 1047 follows the existing exclusion policy. ROAS = period collections ÷ period ad spend; older leads may contribute sales, so this is not causal ad return. Course spend uses the existing course attribution, not a separate course bill."}
+                  ? "التحصيل: نفس بنود Accounting وفلاترها، بتاريخ الدفع؛ إشعار الخصم بتاريخ إصداره. المنتجات بأكواد 1047 و1073 مستبعدة من المبيعات. ROAS = تحصيل الفترة ÷ صرف نفس الفترة؛ قد يكون البيع من ليد أقدم، فليس عائدًا سببيًا للإعلان. صرف الكورس بنفس إسناد صفحة الكورسات، وليس فاتورة مستقلة لكل كورس."
+                  : "Collections: the same Accounting lines and filters, by payment date; credit notes use issue date. Product codes 1047 and 1073 are excluded from sales. ROAS = period collections ÷ period ad spend; older leads may contribute sales, so this is not causal ad return. Course spend uses the existing course attribution, not a separate course bill."}
               </p>
             </div>
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-border pt-3 text-[11px] text-text-muted">
