@@ -942,7 +942,7 @@ export const SURFACE_CONTRACTS: readonly SurfaceContract[] = [
         endpoint: "/api/teams",
         as: "root",
         required: true,
-        why: "Targets, achievement, per-rep conversion and each person's course mix.",
+        why: "Targets and achievement — the company, each unit and each team (targetUnits: units[].leaders[] with target, paidRevenue, achievement, remaining), per-rep conversion and each person's course mix.",
         summaryPaths: [
           "ownershipAudit",
           "chatwoot",
@@ -951,6 +951,7 @@ export const SURFACE_CONTRACTS: readonly SurfaceContract[] = [
           "health.crmExclusions",
           "health.lostExclusions",
           "targets",
+          "targetUnits",
           "sla",
           "callsHub",
         ],

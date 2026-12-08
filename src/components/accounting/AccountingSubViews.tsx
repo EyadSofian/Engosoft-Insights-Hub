@@ -77,8 +77,7 @@ import type {
 import type { CallsHubCall, CallsHubEmployeeCalls } from "@/lib/calls-hub.server";
 import {
   buildTargetUnitRollup,
-  includeTargetRoster,
-  isTargetUnitEmployee,
+  targetUnitRollupFromAgents,
   type TargetLeaderRollup,
   type TargetUnitMember,
   type TargetUnitRollup,
@@ -1118,32 +1117,7 @@ export function AccountingAgentsView() {
             : b.paidRevenue - a.paidRevenue || b.invoices - a.invoices,
     );
   const selectedAgent = data.agents.find((row) => row.key === selectedAgentKey) ?? null;
-  const targetUnitRollup = buildTargetUnitRollup(
-    includeTargetRoster(
-      data.agents
-        .filter(
-          (row): row is AgentRow & { target: AgentTarget } =>
-            row.target !== null &&
-            row.target !== undefined &&
-            (row.target.target !== null ||
-              Boolean(row.target.teamContribution) ||
-              (row.target.teamLeader !== "" && isTargetUnitEmployee(row.target.employeeId))),
-        )
-        .map((row) => ({
-          key: row.key,
-          employeeId: row.target.employeeId,
-          name: row.displayName,
-          target: row.target.target,
-          paidRevenue: row.target.teamContribution?.paidRevenue ?? row.paidRevenue,
-          orderRevenue: row.target.teamContribution?.orderRevenue ?? row.orderRevenue,
-          teamLeader: row.target.teamContribution?.teamLeader ?? row.target.teamLeader,
-          supervisor: row.target.teamContribution?.supervisor ?? row.target.supervisor,
-          leaderPersonalSales: Boolean(row.target.teamContribution),
-          leaderContributionMonth: row.target.teamContribution?.month,
-        })),
-      data.targets.roster,
-    ),
-  );
+  const targetUnitRollup = targetUnitRollupFromAgents(data.agents, data.targets.roster);
 
   const selectMonth = (month: string) => {
     if (!month) return;
