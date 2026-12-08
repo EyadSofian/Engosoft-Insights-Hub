@@ -146,6 +146,8 @@ import { Route as ApiTelegramSendCourseAlertsRouteImport } from './routes/api/te
 import { Route as ApiTelegramSendDailyRouteImport } from './routes/api/telegram.send-daily'
 import { Route as ApiTelegramSetupRouteImport } from './routes/api/telegram.setup'
 import { Route as ApiTelegramWebhookRouteImport } from './routes/api/telegram.webhook'
+import { Route as ApiLinkedinOauthCallbackRouteImport } from './routes/api/linkedin.oauth.callback'
+import { Route as ApiLinkedinOauthStartRouteImport } from './routes/api/linkedin.oauth.start'
 import { Route as ApiMetaLeadAdsOperationsRouteImport } from './routes/api/meta.lead-ads.operations'
 import { Route as ApiPricingImportPreviewRouteImport } from './routes/api/pricing.import.preview'
 import { Route as ApiPricingInvoicesMovementRouteImport } from './routes/api/pricing.invoices.$movement'
@@ -854,6 +856,17 @@ const ApiTelegramWebhookRoute = ApiTelegramWebhookRouteImport.update({
   path: '/api/telegram/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLinkedinOauthCallbackRoute =
+  ApiLinkedinOauthCallbackRouteImport.update({
+    id: '/api/linkedin/oauth/callback',
+    path: '/api/linkedin/oauth/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiLinkedinOauthStartRoute = ApiLinkedinOauthStartRouteImport.update({
+  id: '/api/linkedin/oauth/start',
+  path: '/api/linkedin/oauth/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMetaLeadAdsOperationsRoute =
   ApiMetaLeadAdsOperationsRouteImport.update({
     id: '/api/meta/lead-ads/operations',
@@ -1010,6 +1023,8 @@ export interface FileRoutesByFullPath {
   '/api/telegram/send-daily': typeof ApiTelegramSendDailyRoute
   '/api/telegram/setup': typeof ApiTelegramSetupRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
+  '/api/linkedin/oauth/callback': typeof ApiLinkedinOauthCallbackRoute
+  '/api/linkedin/oauth/start': typeof ApiLinkedinOauthStartRoute
   '/api/meta/lead-ads/operations': typeof ApiMetaLeadAdsOperationsRoute
   '/api/pricing/import/preview': typeof ApiPricingImportPreviewRoute
   '/api/pricing/invoices/$movement': typeof ApiPricingInvoicesMovementRoute
@@ -1152,6 +1167,8 @@ export interface FileRoutesByTo {
   '/api/telegram/send-daily': typeof ApiTelegramSendDailyRoute
   '/api/telegram/setup': typeof ApiTelegramSetupRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
+  '/api/linkedin/oauth/callback': typeof ApiLinkedinOauthCallbackRoute
+  '/api/linkedin/oauth/start': typeof ApiLinkedinOauthStartRoute
   '/api/meta/lead-ads/operations': typeof ApiMetaLeadAdsOperationsRoute
   '/api/pricing/import/preview': typeof ApiPricingImportPreviewRoute
   '/api/pricing/invoices/$movement': typeof ApiPricingInvoicesMovementRoute
@@ -1295,6 +1312,8 @@ export interface FileRoutesById {
   '/api/telegram/send-daily': typeof ApiTelegramSendDailyRoute
   '/api/telegram/setup': typeof ApiTelegramSetupRoute
   '/api/telegram/webhook': typeof ApiTelegramWebhookRoute
+  '/api/linkedin/oauth/callback': typeof ApiLinkedinOauthCallbackRoute
+  '/api/linkedin/oauth/start': typeof ApiLinkedinOauthStartRoute
   '/api/meta/lead-ads/operations': typeof ApiMetaLeadAdsOperationsRoute
   '/api/pricing/import/preview': typeof ApiPricingImportPreviewRoute
   '/api/pricing/invoices/$movement': typeof ApiPricingInvoicesMovementRoute
@@ -1439,6 +1458,8 @@ export interface FileRouteTypes {
     | '/api/telegram/send-daily'
     | '/api/telegram/setup'
     | '/api/telegram/webhook'
+    | '/api/linkedin/oauth/callback'
+    | '/api/linkedin/oauth/start'
     | '/api/meta/lead-ads/operations'
     | '/api/pricing/import/preview'
     | '/api/pricing/invoices/$movement'
@@ -1581,6 +1602,8 @@ export interface FileRouteTypes {
     | '/api/telegram/send-daily'
     | '/api/telegram/setup'
     | '/api/telegram/webhook'
+    | '/api/linkedin/oauth/callback'
+    | '/api/linkedin/oauth/start'
     | '/api/meta/lead-ads/operations'
     | '/api/pricing/import/preview'
     | '/api/pricing/invoices/$movement'
@@ -1723,6 +1746,8 @@ export interface FileRouteTypes {
     | '/api/telegram/send-daily'
     | '/api/telegram/setup'
     | '/api/telegram/webhook'
+    | '/api/linkedin/oauth/callback'
+    | '/api/linkedin/oauth/start'
     | '/api/meta/lead-ads/operations'
     | '/api/pricing/import/preview'
     | '/api/pricing/invoices/$movement'
@@ -1866,6 +1891,8 @@ export interface RootRouteChildren {
   ApiTelegramSendDailyRoute: typeof ApiTelegramSendDailyRoute
   ApiTelegramSetupRoute: typeof ApiTelegramSetupRoute
   ApiTelegramWebhookRoute: typeof ApiTelegramWebhookRoute
+  ApiLinkedinOauthCallbackRoute: typeof ApiLinkedinOauthCallbackRoute
+  ApiLinkedinOauthStartRoute: typeof ApiLinkedinOauthStartRoute
   ApiMetaLeadAdsOperationsRoute: typeof ApiMetaLeadAdsOperationsRoute
   ApiPricingImportPreviewRoute: typeof ApiPricingImportPreviewRoute
   ApiPricingInvoicesMovementRoute: typeof ApiPricingInvoicesMovementRoute
@@ -2832,6 +2859,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/linkedin/oauth/callback': {
+      id: '/api/linkedin/oauth/callback'
+      path: '/api/linkedin/oauth/callback'
+      fullPath: '/api/linkedin/oauth/callback'
+      preLoaderRoute: typeof ApiLinkedinOauthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/linkedin/oauth/start': {
+      id: '/api/linkedin/oauth/start'
+      path: '/api/linkedin/oauth/start'
+      fullPath: '/api/linkedin/oauth/start'
+      preLoaderRoute: typeof ApiLinkedinOauthStartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/meta/lead-ads/operations': {
       id: '/api/meta/lead-ads/operations'
       path: '/api/meta/lead-ads/operations'
@@ -2996,6 +3037,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTelegramSendDailyRoute: ApiTelegramSendDailyRoute,
   ApiTelegramSetupRoute: ApiTelegramSetupRoute,
   ApiTelegramWebhookRoute: ApiTelegramWebhookRoute,
+  ApiLinkedinOauthCallbackRoute: ApiLinkedinOauthCallbackRoute,
+  ApiLinkedinOauthStartRoute: ApiLinkedinOauthStartRoute,
   ApiMetaLeadAdsOperationsRoute: ApiMetaLeadAdsOperationsRoute,
   ApiPricingImportPreviewRoute: ApiPricingImportPreviewRoute,
   ApiPricingInvoicesMovementRoute: ApiPricingInvoicesMovementRoute,
