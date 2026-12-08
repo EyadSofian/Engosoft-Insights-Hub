@@ -252,3 +252,65 @@ export function buildTargetUnitRollup(input: TargetUnitMemberInput[]) {
     ...totals(allMembers),
   };
 }
+
+/** The fields of an `/api/teams` agent row that the units-and-teams rollup reads. */
+export interface TargetRollupAgent {
+  key: string;
+  displayName: string;
+  paidRevenue: number;
+  orderRevenue: number | null;
+  target?: {
+    employeeId: string;
+    target: number | null;
+    teamLeader: string;
+    supervisor: string;
+    teamContribution?: {
+      month: string;
+      teamLeader: string;
+      supervisor: string;
+      paidRevenue: number;
+      orderRevenue: number;
+    };
+  } | null;
+}
+
+/**
+ * The «أداء الوحدات والتيمات» rollup from the `/api/teams` payload: units, each
+ * team (leader) inside them, standalone and unassigned people, and the totals.
+ *
+ * One implementation for the screen and the API. The screen used to build this
+ * in the browser only, so the API had per-person quotas and no team totals —
+ * and the Qodo agent, asked «كل تيم محقق كام», could only say the figure was on
+ * screen. Adding people up outside this function would skip its rules
+ * (stable-ID dedup, leaders' approved personal sales, roster-only quotas), so
+ * every reader goes through here.
+ */
+export function targetUnitRollupFromAgents(
+  agents: readonly TargetRollupAgent[],
+  roster: TargetRosterAssignment[] = [],
+) {
+  const activity: TargetUnitMemberInput[] = [];
+  for (const row of agents) {
+    const target = row.target;
+    if (!target) continue;
+    const contribution = target.teamContribution;
+    const counted =
+      target.target !== null ||
+      Boolean(contribution) ||
+      (target.teamLeader !== "" && isTargetUnitEmployee(target.employeeId));
+    if (!counted) continue;
+    activity.push({
+      key: row.key,
+      employeeId: target.employeeId,
+      name: row.displayName,
+      target: target.target,
+      paidRevenue: contribution?.paidRevenue ?? row.paidRevenue,
+      orderRevenue: contribution?.orderRevenue ?? row.orderRevenue,
+      teamLeader: contribution?.teamLeader ?? target.teamLeader,
+      supervisor: contribution?.supervisor ?? target.supervisor,
+      leaderPersonalSales: Boolean(contribution),
+      leaderContributionMonth: contribution?.month,
+    });
+  }
+  return buildTargetUnitRollup(includeTargetRoster(activity, roster));
+}

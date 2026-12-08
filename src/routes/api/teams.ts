@@ -89,6 +89,15 @@ export const Route = createFileRoute("/api/teams")({
           })),
         );
 
+        // The «أداء الوحدات والتيمات» totals, built by the same function as the
+        // screen, so an API reader (the Qodo agent) gets each unit's and team's
+        // target and achievement instead of adding people up itself.
+        const { targetUnitRollupFromAgents } = await import("@/lib/target-units");
+        const targetUnits = targetUnitRollupFromAgents(
+          agentAnalytics.agents,
+          agentAnalytics.targets.roster,
+        );
+
         return json({
           ownershipAudit,
           leadCourseMatrix,
@@ -97,6 +106,7 @@ export const Route = createFileRoute("/api/teams")({
           ...agentAnalytics,
           leaderboard,
           needsAttention,
+          targetUnits,
           rankings: {
             highestClosedLost,
             contract: METRIC_CONTRACTS.closedLostInPeriod,
