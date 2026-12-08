@@ -198,6 +198,16 @@ function authorizedQodoService(request: Request, path: string): boolean {
   );
 }
 
+function dashboardBrowserOrigin(requestUrl: URL): string {
+  // Railway terminates TLS at its edge. The Node adapter can see an internal
+  // http URL, while a real browser correctly sends the public https Origin.
+  // Use the deployment's own hostname, never caller-provided forwarded headers.
+  const host = env("RAILWAY_PUBLIC_DOMAIN");
+  return host && /^[a-z0-9.-]+$/i.test(host)
+    ? new URL(`https://${host}`).origin
+    : requestUrl.origin;
+}
+
 /** The protected-mode gate runs before the framework can render or load data. */
 export function qodoGate(request: Request): Response | null {
   if (!qodoReadRequired()) return null;
@@ -222,7 +232,7 @@ export function qodoGate(request: Request): Response | null {
     return null;
   if (readWorkspaceSession(request)) {
     const origin = request.headers.get("origin");
-    if (!["GET", "HEAD"].includes(request.method) && origin && origin !== url.origin) {
+    if (!["GET", "HEAD"].includes(request.method) && origin !== dashboardBrowserOrigin(url)) {
       return Response.json({ error: "Forbidden." }, { status: 403, headers });
     }
     return null;

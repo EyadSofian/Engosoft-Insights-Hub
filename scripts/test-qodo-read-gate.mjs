@@ -37,6 +37,20 @@ const workspace = issueSessionCookie({
 const session = { cookie: workspace };
 assert.equal(qodoGate(req("/api/linkedin/report", { headers: session })), null);
 assert.equal(qodoGate(req("/courses", { headers: session })), null);
+process.env.RAILWAY_PUBLIC_DOMAIN = "insights.example";
+const proxied = (origin, forwarded = "") =>
+  new Request("http://insights.example/api/linkedin/connect", {
+    method: "POST",
+    headers: { ...session, origin, "x-forwarded-host": forwarded },
+  });
+assert.equal(qodoGate(proxied("https://insights.example")), null);
+assert.equal(qodoGate(proxied("https://foreign.example", "foreign.example")).status, 403);
+assert.equal(qodoGate(proxied("null")).status, 403);
+assert.equal(
+  qodoGate(req("/api/linkedin/connect", { method: "POST", headers: session })).status,
+  403,
+);
+delete process.env.RAILWAY_PUBLIC_DOMAIN;
 assert.equal(
   qodoGate(
     req("/api/refresh", {
