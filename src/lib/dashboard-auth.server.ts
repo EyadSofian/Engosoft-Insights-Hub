@@ -12,7 +12,12 @@
 // stay public: each authenticates itself (Meta/Chatwoot signatures, origin
 // allowlist, ingest secret) and none of them returns dashboard data.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { authorizeService, authorizeWrite, ssoConfigured } from "./admin-auth.server";
+import {
+  authorizeService,
+  authorizeWrite,
+  readWorkspaceSession,
+  ssoConfigured,
+} from "./admin-auth.server.ts";
 
 export const READ_SESSION_COOKIE = "engosoft_insights_read";
 const READ_SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -23,6 +28,10 @@ const env = (name: string): string => process.env[name]?.trim() ?? "";
 /** Explicit escape hatch only; any other value, including unset, enforces sign-in. */
 export function readAuthEnforced(): boolean {
   return env("DASHBOARD_READ_AUTH").toLowerCase() !== "off";
+}
+
+export function qodoReadRequired(): boolean {
+  return env("DASHBOARD_READ_AUTH") === "qodo";
 }
 
 export function readSignInAvailable(): boolean {
@@ -36,6 +45,12 @@ const PUBLIC_EXACT = new Set([
   "/api/landing-attribution/events",
   "/api/meta/whatsapp-attribution-webhook",
   "/api/meta/leadgen-webhook",
+  "/api/mcp",
+  "/api/linkedin/oauth/start",
+  "/api/linkedin/oauth/callback",
+  "/legal/privacy.html",
+  "/legal/terms.html",
+  "/legal/data-deletion.html",
   "/favicon.ico",
   "/robots.txt",
 ]);
@@ -146,7 +161,84 @@ export function decideReadAccess(request: Request, pathname: string): ReadDecisi
 /** Same-origin relative paths only, so sign-in cannot be used as an open redirect. */
 export function safeReturnPath(value: unknown): string {
   const path = typeof value === "string" ? value.trim() : "";
-  return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/api/") ? path : "/";
+  if (!path.startsWith("/") || path.startsWith("//") || /[\\\x00-\x1f\x7f]/.test(path)) return "/";
+  try {
+    const target = new URL(path, "https://insights.invalid");
+    if (
+      target.origin !== "https://insights.invalid" ||
+      /^\/(?:api|_serverFn)(?:\/|$)/i.test(target.pathname)
+    )
+      return "/";
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return "/";
+  }
+}
+
+function authorizedQodoService(request: Request, path: string): boolean {
+  const secret = env("ENGOSOFT_SSO_SECRET");
+  const supplied = request.headers.get("x-qodo-insights-service") ?? "";
+  if (!secret || !supplied) return false;
+  const allowed =
+    request.method === "GET"
+      ? [
+          "/api/accounting",
+          "/api/overview",
+          "/api/campaigns",
+          "/api/ads",
+          "/api/ads-creatives",
+        ].includes(path)
+      : request.method === "POST" && path === "/api/refresh";
+  return (
+    allowed &&
+    safeEqual(
+      supplied,
+      createHmac("sha256", secret).update("qodo-insights-service-v1").digest("hex"),
+    )
+  );
+}
+
+/** The protected-mode gate runs before the framework can render or load data. */
+export function qodoGate(request: Request): Response | null {
+  if (!qodoReadRequired()) return null;
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const headers = { "cache-control": "private, no-store", vary: "cookie" };
+  if (isPublicPath(path) && !(path === "/api/health" && url.searchParams.get("details") === "1"))
+    return null;
+  const isApi = /^\/(?:api|_serverFn)(?:\/|$)/i.test(path);
+  const linkedIn = path === "/api/linkedin/report";
+  const admin =
+    request.headers.has("x-admin-secret") || request.headers.has("authorization")
+      ? authorizeWrite(request)
+      : null;
+  if (
+    !linkedIn &&
+    isApi &&
+    (authorizedQodoService(request, path) ||
+      (Boolean(request.headers.get("x-service-secret")) && authorizeService(request).ok) ||
+      (admin?.ok && admin.actor.via === "admin-code"))
+  )
+    return null;
+  if (readWorkspaceSession(request)) {
+    const origin = request.headers.get("origin");
+    if (!["GET", "HEAD"].includes(request.method) && origin && origin !== url.origin) {
+      return Response.json({ error: "Forbidden." }, { status: 403, headers });
+    }
+    return null;
+  }
+  if (isApi || !["GET", "HEAD"].includes(request.method)) {
+    return Response.json(
+      { error: "Sign in through Qodo to continue.", code: "QODO_SESSION_REQUIRED" },
+      { status: 401, headers },
+    );
+  }
+  const hub = env("ENGOSOFT_HUB_ORIGIN");
+  if (!hub || !ssoConfigured())
+    return new Response("Workspace sign-in is not configured.", { status: 503, headers });
+  const redirect = new URL("/sso/insights", hub);
+  redirect.searchParams.set("next", safeReturnPath(url.pathname + url.search));
+  return new Response(null, { status: 303, headers: { ...headers, location: redirect.href } });
 }
 
 const attempts = new Map<string, { startedAt: number; count: number }>();

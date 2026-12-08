@@ -7,6 +7,7 @@ import {
   GraduationCap,
   Globe2,
   Image,
+  Linkedin,
   LayoutDashboard,
   Layers,
   Leaf,
@@ -153,6 +154,12 @@ export const NAVIGATION_SECTIONS: NavigationSection[] = [
         key: "campaigns",
         icon: Megaphone,
         tabLabel: { ar: "الحملات", en: "Campaigns" },
+      },
+      {
+        to: "/linkedin-ads",
+        key: "linkedin_ads",
+        icon: Linkedin,
+        tabLabel: { ar: "إعلانات LinkedIn", en: "LinkedIn Ads" },
       },
       {
         to: "/acquisition",

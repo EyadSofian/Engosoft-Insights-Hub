@@ -19,6 +19,7 @@ export const Route = createFileRoute("/api/auth/sso")({
       POST: async ({ request }) => {
         const { verifyWorkspaceToken, issueSessionCookie, ssoConfigured } =
           await import("@/lib/admin-auth.server");
+        const { safeReturnPath } = await import("@/lib/dashboard-auth.server");
 
         // `*` is not allowed with credentials, and echoing whatever Origin
         // arrives would let any site drive this route. Only the configured
@@ -40,15 +41,30 @@ export const Route = createFileRoute("/api/auth/sso")({
             { status: 503, headers: { ...cors, "cache-control": "no-store" } },
           );
         }
+        if (!hub || origin !== hub)
+          return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
 
         let token = "";
+        let next = "/";
+        const formRequest =
+          request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ===
+          true;
+        if (Number(request.headers.get("content-length") || 0) > 16_384) {
+          return new Response(null, { status: 413 });
+        }
         try {
-          const body = (await request.json()) as { token?: unknown };
-          token = typeof body.token === "string" ? body.token : "";
+          if (formRequest) {
+            const body = await request.formData();
+            token = String(body.get("token") ?? "");
+            next = safeReturnPath(body.get("next"));
+          } else {
+            const body = (await request.json()) as { token?: unknown };
+            token = typeof body.token === "string" ? body.token : "";
+          }
         } catch {
           token = "";
         }
-        if (!token) {
+        if (!token || token.length > 8192) {
           return Response.json(
             { ok: false, error: "Missing token." },
             { status: 400, headers: { ...cors, "cache-control": "no-store" } },
@@ -56,7 +72,12 @@ export const Route = createFileRoute("/api/auth/sso")({
         }
 
         const claims = verifyWorkspaceToken(token);
-        if (!claims) {
+        if (
+          !claims ||
+          typeof claims.sub !== "string" ||
+          !claims.sub.trim() ||
+          claims.organizationId !== "engosoft"
+        ) {
           return Response.json(
             { ok: false, error: "Invalid token." },
             { status: 401, headers: { ...cors, "cache-control": "no-store" } },
@@ -69,6 +90,16 @@ export const Route = createFileRoute("/api/auth/sso")({
           email: String(claims.email ?? ""),
           role: String(claims.role ?? ""),
         };
+        if (formRequest) {
+          return new Response(null, {
+            status: 303,
+            headers: {
+              location: next,
+              "cache-control": "no-store",
+              "set-cookie": issueSessionCookie(actor),
+            },
+          });
+        }
         return Response.json(
           { ok: true, user: actor },
           {

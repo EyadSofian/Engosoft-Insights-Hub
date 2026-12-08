@@ -33,6 +33,10 @@ export function useApi<T>(
           .json()
           .then((body: { code?: string }) => body?.code)
           .catch(() => undefined);
+        if (authError === "QODO_SESSION_REQUIRED") {
+          if (typeof window !== "undefined") window.location.reload();
+          throw new Error("Open Insights Hub from Qodo to resume your session.");
+        }
         if (authError === "PNL_PASSWORD_REQUIRED") {
           if (typeof window !== "undefined") window.location.assign("/accounting?view=profitability");
           throw new Error("Profit and Loss requires its password.");

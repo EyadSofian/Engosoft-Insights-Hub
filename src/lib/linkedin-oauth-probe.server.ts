@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { readWorkspaceSession } from "./admin-auth.server.ts";
 
 export const LINKEDIN_PROBE_ORIGIN = "https://engosoft-insights-hub-production.up.railway.app";
 export const LINKEDIN_PROBE_PATH = "/api/linkedin/oauth";
@@ -26,22 +27,27 @@ function sign(kind: string, value: string) {
     .digest("base64url");
 }
 
-export function makeProbeLink(now = Date.now()) {
+function isAdmin(request: Request) {
+  const user = readWorkspaceSession(request);
+  return Boolean(user && ["owner", "admin", "super_admin"].includes(user.role));
+}
+
+export function makeProbeLink(now = Date.now(), mode: "test" | "connect" = "test") {
   if (!key() || !process.env.LINKEDIN_CLIENT_SECRET?.trim()) {
     throw new Error("Probe secrets are not configured.");
   }
-  const value = `${Math.floor(now / 1000) + TTL}.${randomBytes(24).toString("base64url")}`;
+  const value = `${Math.floor(now / 1000) + TTL}.${randomBytes(24).toString("base64url")}.${mode}`;
   return `${LINKEDIN_PROBE_ORIGIN}${LINKEDIN_PROBE_PATH}/start?ticket=${value}.${sign("ticket", value)}`;
 }
 
 function validTicket(ticket: string, now: number) {
-  if (!key() || !/^\d{10}\.[\w-]{32}\.[\w-]{43}$/.test(ticket)) return false;
-  const [expires, nonce, signature] = ticket.split(".");
+  if (!key() || !/^\d{10}\.[\w-]{32}\.(?:test|connect)\.[\w-]{43}$/.test(ticket)) return false;
+  const [expires, nonce, mode, signature] = ticket.split(".");
   const seconds = Math.floor(now / 1000);
   return (
     Number(expires) > seconds &&
     Number(expires) <= seconds + TTL &&
-    equal(signature, sign("ticket", `${expires}.${nonce}`))
+    equal(signature, sign("ticket", `${expires}.${nonce}.${mode}`))
   );
 }
 
@@ -66,6 +72,9 @@ export function startLinkedInProbe(request: Request, now = Date.now()) {
   const ticket = new URL(request.url).searchParams.get("ticket") ?? "";
   if (!validTicket(ticket, now)) return response("Invalid or expired probe link.", 403);
   if (!process.env.LINKEDIN_CLIENT_SECRET?.trim()) return response("Probe is not configured.", 503);
+  const mode = ticket.split(".")[2];
+  if (mode === "connect" && !isAdmin(request))
+    return response("Open LinkedIn setup from Qodo as an administrator.", 403);
 
   const state = randomBytes(32).toString("base64url");
   const expires = Math.floor(now / 1000) + TTL;
@@ -79,7 +88,10 @@ export function startLinkedInProbe(request: Request, now = Date.now()) {
   }).toString();
   return response("", 303, {
     location: uri.href,
-    "set-cookie": cookie(`${state}.${expires}.${sign("state", `${state}.${expires}`)}`, TTL),
+    "set-cookie": cookie(
+      `${state}.${expires}.${mode}.${sign("state", `${state}.${expires}.${mode}`)}`,
+      TTL,
+    ),
   });
 }
 
@@ -92,7 +104,7 @@ export async function finishLinkedInProbe(request: Request, now = Date.now(), se
     ?.slice(COOKIE.length + 1);
   const done = (message: string, status: number) =>
     response(message, status, { "set-cookie": cookie("", 0) });
-  const [savedState, expires, signature] = (stored ?? "").split(".");
+  const [savedState, expires, mode, signature] = (stored ?? "").split(".");
   const seconds = Math.floor(now / 1000);
   if (
     !key() ||
@@ -101,10 +113,13 @@ export async function finishLinkedInProbe(request: Request, now = Date.now(), se
     !/^\d{10}$/.test(expires ?? "") ||
     Number(expires) <= seconds ||
     Number(expires) > seconds + TTL ||
-    !equal(signature ?? "", sign("state", `${state}.${expires}`))
+    !["test", "connect"].includes(mode) ||
+    !equal(signature ?? "", sign("state", `${state}.${expires}.${mode}`))
   ) {
     return response("OAuth state missing, invalid or expired. Start a new probe.", 403);
   }
+  if (mode === "connect" && !isAdmin(request))
+    return done("Return through Qodo as an administrator and start again.", 403);
   if (params.has("error")) {
     return done(
       params.get("error") === "access_denied"
@@ -136,7 +151,8 @@ export async function finishLinkedInProbe(request: Request, now = Date.now(), se
     });
     if (!tokenReply.ok)
       return done(`LinkedIn token exchange failed (HTTP ${tokenReply.status}).`, 502);
-    const token = (await tokenReply.json())?.access_token;
+    const granted = await tokenReply.json();
+    const token = granted?.access_token;
     if (typeof token !== "string" || !token) return done("LinkedIn did not return a token.", 502);
 
     step = "advertising account";
@@ -166,7 +182,13 @@ export async function finishLinkedInProbe(request: Request, now = Date.now(), se
     if (!Array.isArray((await report.json())?.elements)) {
       return done("LinkedIn returned an unexpected reporting response.", 502);
     }
-    // Deliberately diagnostic only: do not log, return, or persist tokens or report data.
+    if (mode === "connect") {
+      step = "encrypted credential storage";
+      const { storeLinkedInCredentials } = await import("./linkedin-ads.server");
+      await storeLinkedInCredentials(granted, now);
+      return response("", 303, { location: "/linkedin-ads", "set-cookie": cookie("", 0) });
+    }
+    // The diagnostic flow still never persists or exposes credentials.
     return done("LinkedIn OAuth and Ads reporting read checks passed. No token was saved.", 200);
   } catch {
     return done(`Could not complete the LinkedIn ${step} check.`, 502);

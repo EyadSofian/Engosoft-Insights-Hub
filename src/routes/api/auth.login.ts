@@ -16,6 +16,8 @@ export const Route = createFileRoute("/api/auth/login")({
     handlers: {
       POST: async ({ request }) => {
         const auth = await import("@/lib/dashboard-auth.server");
+        if (auth.qodoReadRequired())
+          return new Response("Use the Qodo workspace to sign in.", { status: 403 });
         const { code, next } = await readCredentials(request);
         const returnPath = auth.safeReturnPath(next);
         const page = (error: string, status: number) =>

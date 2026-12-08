@@ -24,6 +24,7 @@ import { Route as LandingPagesRouteImport } from './routes/landing-pages'
 import { Route as LeadDistributionRouteImport } from './routes/lead-distribution'
 import { Route as LeadSourcesRouteImport } from './routes/lead-sources'
 import { Route as LeadsRouteImport } from './routes/leads'
+import { Route as LinkedinAdsRouteImport } from './routes/linkedin-ads'
 import { Route as LostRouteImport } from './routes/lost'
 import { Route as ManagementReviewRouteImport } from './routes/management-review'
 import { Route as MediaBuyersRouteImport } from './routes/media-buyers'
@@ -121,7 +122,10 @@ import { Route as ApiChatwootWebhookRouteImport } from './routes/api/chatwoot.we
 import { Route as ApiIngestDatasetRouteImport } from './routes/api/ingest.dataset'
 import { Route as ApiLandingAttributionEventsRouteImport } from './routes/api/landing-attribution.events'
 import { Route as ApiLandingAttributionSummaryRouteImport } from './routes/api/landing-attribution.summary'
+import { Route as ApiLinkedinConnectRouteImport } from './routes/api/linkedin.connect'
+import { Route as ApiLinkedinReportRouteImport } from './routes/api/linkedin.report'
 import { Route as ApiMIdRouteImport } from './routes/api/m.$id'
+import { Route as ApiMediaPlanSourceRouteImport } from './routes/api/media-plan.source'
 import { Route as ApiMetaCatalogReconcileRouteImport } from './routes/api/meta.catalog-reconcile'
 import { Route as ApiMetaCredentialHealthRouteImport } from './routes/api/meta.credential-health'
 import { Route as ApiMetaLeadgenWebhookRouteImport } from './routes/api/meta.leadgen-webhook'
@@ -225,6 +229,11 @@ const LeadSourcesRoute = LeadSourcesRouteImport.update({
 const LeadsRoute = LeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinkedinAdsRoute = LinkedinAdsRouteImport.update({
+  id: '/linkedin-ads',
+  path: '/linkedin-ads',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LostRoute = LostRouteImport.update({
@@ -728,10 +737,25 @@ const ApiLandingAttributionSummaryRoute =
     path: '/api/landing-attribution/summary',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiLinkedinConnectRoute = ApiLinkedinConnectRouteImport.update({
+  id: '/api/linkedin/connect',
+  path: '/api/linkedin/connect',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLinkedinReportRoute = ApiLinkedinReportRouteImport.update({
+  id: '/api/linkedin/report',
+  path: '/api/linkedin/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMIdRoute = ApiMIdRouteImport.update({
   id: '/api/m/$id',
   path: '/api/m/$id',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMediaPlanSourceRoute = ApiMediaPlanSourceRouteImport.update({
+  id: '/source',
+  path: '/source',
+  getParentRoute: () => ApiMediaPlanRoute,
 } as any)
 const ApiMetaCatalogReconcileRoute = ApiMetaCatalogReconcileRouteImport.update({
   id: '/api/meta/catalog-reconcile',
@@ -901,6 +925,7 @@ export interface FileRoutesByFullPath {
   '/lead-distribution': typeof LeadDistributionRoute
   '/lead-sources': typeof LeadSourcesRoute
   '/leads': typeof LeadsRoute
+  '/linkedin-ads': typeof LinkedinAdsRoute
   '/lost': typeof LostRoute
   '/management-review': typeof ManagementReviewRoute
   '/media-buyers': typeof MediaBuyersRoute
@@ -953,7 +978,7 @@ export interface FileRoutesByFullPath {
   '/api/marketing-costs': typeof ApiMarketingCostsRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/media-buyers': typeof ApiMediaBuyersRoute
-  '/api/media-plan': typeof ApiMediaPlanRoute
+  '/api/media-plan': typeof ApiMediaPlanRouteWithChildren
   '/api/media-plan-activity': typeof ApiMediaPlanActivityRoute
   '/api/media-plan-leads': typeof ApiMediaPlanLeadsRoute
   '/api/meta-destination-mix': typeof ApiMetaDestinationMixRoute
@@ -998,7 +1023,10 @@ export interface FileRoutesByFullPath {
   '/api/ingest/dataset': typeof ApiIngestDatasetRoute
   '/api/landing-attribution/events': typeof ApiLandingAttributionEventsRoute
   '/api/landing-attribution/summary': typeof ApiLandingAttributionSummaryRoute
+  '/api/linkedin/connect': typeof ApiLinkedinConnectRoute
+  '/api/linkedin/report': typeof ApiLinkedinReportRoute
   '/api/m/$id': typeof ApiMIdRoute
+  '/api/media-plan/source': typeof ApiMediaPlanSourceRoute
   '/api/meta/catalog-reconcile': typeof ApiMetaCatalogReconcileRoute
   '/api/meta/credential-health': typeof ApiMetaCredentialHealthRoute
   '/api/meta/leadgen-webhook': typeof ApiMetaLeadgenWebhookRoute
@@ -1045,6 +1073,7 @@ export interface FileRoutesByTo {
   '/lead-distribution': typeof LeadDistributionRoute
   '/lead-sources': typeof LeadSourcesRoute
   '/leads': typeof LeadsRoute
+  '/linkedin-ads': typeof LinkedinAdsRoute
   '/lost': typeof LostRoute
   '/management-review': typeof ManagementReviewRoute
   '/media-buyers': typeof MediaBuyersRoute
@@ -1097,7 +1126,7 @@ export interface FileRoutesByTo {
   '/api/marketing-costs': typeof ApiMarketingCostsRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/media-buyers': typeof ApiMediaBuyersRoute
-  '/api/media-plan': typeof ApiMediaPlanRoute
+  '/api/media-plan': typeof ApiMediaPlanRouteWithChildren
   '/api/media-plan-activity': typeof ApiMediaPlanActivityRoute
   '/api/media-plan-leads': typeof ApiMediaPlanLeadsRoute
   '/api/meta-destination-mix': typeof ApiMetaDestinationMixRoute
@@ -1142,7 +1171,10 @@ export interface FileRoutesByTo {
   '/api/ingest/dataset': typeof ApiIngestDatasetRoute
   '/api/landing-attribution/events': typeof ApiLandingAttributionEventsRoute
   '/api/landing-attribution/summary': typeof ApiLandingAttributionSummaryRoute
+  '/api/linkedin/connect': typeof ApiLinkedinConnectRoute
+  '/api/linkedin/report': typeof ApiLinkedinReportRoute
   '/api/m/$id': typeof ApiMIdRoute
+  '/api/media-plan/source': typeof ApiMediaPlanSourceRoute
   '/api/meta/catalog-reconcile': typeof ApiMetaCatalogReconcileRoute
   '/api/meta/credential-health': typeof ApiMetaCredentialHealthRoute
   '/api/meta/leadgen-webhook': typeof ApiMetaLeadgenWebhookRoute
@@ -1190,6 +1222,7 @@ export interface FileRoutesById {
   '/lead-distribution': typeof LeadDistributionRoute
   '/lead-sources': typeof LeadSourcesRoute
   '/leads': typeof LeadsRoute
+  '/linkedin-ads': typeof LinkedinAdsRoute
   '/lost': typeof LostRoute
   '/management-review': typeof ManagementReviewRoute
   '/media-buyers': typeof MediaBuyersRoute
@@ -1242,7 +1275,7 @@ export interface FileRoutesById {
   '/api/marketing-costs': typeof ApiMarketingCostsRoute
   '/api/mcp': typeof ApiMcpRoute
   '/api/media-buyers': typeof ApiMediaBuyersRoute
-  '/api/media-plan': typeof ApiMediaPlanRoute
+  '/api/media-plan': typeof ApiMediaPlanRouteWithChildren
   '/api/media-plan-activity': typeof ApiMediaPlanActivityRoute
   '/api/media-plan-leads': typeof ApiMediaPlanLeadsRoute
   '/api/meta-destination-mix': typeof ApiMetaDestinationMixRoute
@@ -1287,7 +1320,10 @@ export interface FileRoutesById {
   '/api/ingest/dataset': typeof ApiIngestDatasetRoute
   '/api/landing-attribution/events': typeof ApiLandingAttributionEventsRoute
   '/api/landing-attribution/summary': typeof ApiLandingAttributionSummaryRoute
+  '/api/linkedin/connect': typeof ApiLinkedinConnectRoute
+  '/api/linkedin/report': typeof ApiLinkedinReportRoute
   '/api/m/$id': typeof ApiMIdRoute
+  '/api/media-plan/source': typeof ApiMediaPlanSourceRoute
   '/api/meta/catalog-reconcile': typeof ApiMetaCatalogReconcileRoute
   '/api/meta/credential-health': typeof ApiMetaCredentialHealthRoute
   '/api/meta/leadgen-webhook': typeof ApiMetaLeadgenWebhookRoute
@@ -1336,6 +1372,7 @@ export interface FileRouteTypes {
     | '/lead-distribution'
     | '/lead-sources'
     | '/leads'
+    | '/linkedin-ads'
     | '/lost'
     | '/management-review'
     | '/media-buyers'
@@ -1433,7 +1470,10 @@ export interface FileRouteTypes {
     | '/api/ingest/dataset'
     | '/api/landing-attribution/events'
     | '/api/landing-attribution/summary'
+    | '/api/linkedin/connect'
+    | '/api/linkedin/report'
     | '/api/m/$id'
+    | '/api/media-plan/source'
     | '/api/meta/catalog-reconcile'
     | '/api/meta/credential-health'
     | '/api/meta/leadgen-webhook'
@@ -1480,6 +1520,7 @@ export interface FileRouteTypes {
     | '/lead-distribution'
     | '/lead-sources'
     | '/leads'
+    | '/linkedin-ads'
     | '/lost'
     | '/management-review'
     | '/media-buyers'
@@ -1577,7 +1618,10 @@ export interface FileRouteTypes {
     | '/api/ingest/dataset'
     | '/api/landing-attribution/events'
     | '/api/landing-attribution/summary'
+    | '/api/linkedin/connect'
+    | '/api/linkedin/report'
     | '/api/m/$id'
+    | '/api/media-plan/source'
     | '/api/meta/catalog-reconcile'
     | '/api/meta/credential-health'
     | '/api/meta/leadgen-webhook'
@@ -1624,6 +1668,7 @@ export interface FileRouteTypes {
     | '/lead-distribution'
     | '/lead-sources'
     | '/leads'
+    | '/linkedin-ads'
     | '/lost'
     | '/management-review'
     | '/media-buyers'
@@ -1721,7 +1766,10 @@ export interface FileRouteTypes {
     | '/api/ingest/dataset'
     | '/api/landing-attribution/events'
     | '/api/landing-attribution/summary'
+    | '/api/linkedin/connect'
+    | '/api/linkedin/report'
     | '/api/m/$id'
+    | '/api/media-plan/source'
     | '/api/meta/catalog-reconcile'
     | '/api/meta/credential-health'
     | '/api/meta/leadgen-webhook'
@@ -1769,6 +1817,7 @@ export interface RootRouteChildren {
   LeadDistributionRoute: typeof LeadDistributionRoute
   LeadSourcesRoute: typeof LeadSourcesRoute
   LeadsRoute: typeof LeadsRoute
+  LinkedinAdsRoute: typeof LinkedinAdsRoute
   LostRoute: typeof LostRoute
   ManagementReviewRoute: typeof ManagementReviewRoute
   MediaBuyersRoute: typeof MediaBuyersRoute
@@ -1821,7 +1870,7 @@ export interface RootRouteChildren {
   ApiMarketingCostsRoute: typeof ApiMarketingCostsRoute
   ApiMcpRoute: typeof ApiMcpRoute
   ApiMediaBuyersRoute: typeof ApiMediaBuyersRoute
-  ApiMediaPlanRoute: typeof ApiMediaPlanRoute
+  ApiMediaPlanRoute: typeof ApiMediaPlanRouteWithChildren
   ApiMediaPlanActivityRoute: typeof ApiMediaPlanActivityRoute
   ApiMediaPlanLeadsRoute: typeof ApiMediaPlanLeadsRoute
   ApiMetaDestinationMixRoute: typeof ApiMetaDestinationMixRoute
@@ -1866,6 +1915,8 @@ export interface RootRouteChildren {
   ApiIngestDatasetRoute: typeof ApiIngestDatasetRoute
   ApiLandingAttributionEventsRoute: typeof ApiLandingAttributionEventsRoute
   ApiLandingAttributionSummaryRoute: typeof ApiLandingAttributionSummaryRoute
+  ApiLinkedinConnectRoute: typeof ApiLinkedinConnectRoute
+  ApiLinkedinReportRoute: typeof ApiLinkedinReportRoute
   ApiMIdRoute: typeof ApiMIdRoute
   ApiMetaCatalogReconcileRoute: typeof ApiMetaCatalogReconcileRoute
   ApiMetaCredentialHealthRoute: typeof ApiMetaCredentialHealthRoute
@@ -2003,6 +2054,13 @@ declare module '@tanstack/react-router' {
       path: '/leads'
       fullPath: '/leads'
       preLoaderRoute: typeof LeadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/linkedin-ads': {
+      id: '/linkedin-ads'
+      path: '/linkedin-ads'
+      fullPath: '/linkedin-ads'
+      preLoaderRoute: typeof LinkedinAdsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lost': {
@@ -2684,12 +2742,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLandingAttributionSummaryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/linkedin/connect': {
+      id: '/api/linkedin/connect'
+      path: '/api/linkedin/connect'
+      fullPath: '/api/linkedin/connect'
+      preLoaderRoute: typeof ApiLinkedinConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/linkedin/report': {
+      id: '/api/linkedin/report'
+      path: '/api/linkedin/report'
+      fullPath: '/api/linkedin/report'
+      preLoaderRoute: typeof ApiLinkedinReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/m/$id': {
       id: '/api/m/$id'
       path: '/api/m/$id'
       fullPath: '/api/m/$id'
       preLoaderRoute: typeof ApiMIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/media-plan/source': {
+      id: '/api/media-plan/source'
+      path: '/source'
+      fullPath: '/api/media-plan/source'
+      preLoaderRoute: typeof ApiMediaPlanSourceRouteImport
+      parentRoute: typeof ApiMediaPlanRoute
     }
     '/api/meta/catalog-reconcile': {
       id: '/api/meta/catalog-reconcile'
@@ -2897,6 +2976,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ApiMediaPlanRouteChildren {
+  ApiMediaPlanSourceRoute: typeof ApiMediaPlanSourceRoute
+}
+
+const ApiMediaPlanRouteChildren: ApiMediaPlanRouteChildren = {
+  ApiMediaPlanSourceRoute: ApiMediaPlanSourceRoute,
+}
+
+const ApiMediaPlanRouteWithChildren = ApiMediaPlanRoute._addFileChildren(
+  ApiMediaPlanRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountingRoute: AccountingRoute,
@@ -2913,6 +3004,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeadDistributionRoute: LeadDistributionRoute,
   LeadSourcesRoute: LeadSourcesRoute,
   LeadsRoute: LeadsRoute,
+  LinkedinAdsRoute: LinkedinAdsRoute,
   LostRoute: LostRoute,
   ManagementReviewRoute: ManagementReviewRoute,
   MediaBuyersRoute: MediaBuyersRoute,
@@ -2965,7 +3057,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMarketingCostsRoute: ApiMarketingCostsRoute,
   ApiMcpRoute: ApiMcpRoute,
   ApiMediaBuyersRoute: ApiMediaBuyersRoute,
-  ApiMediaPlanRoute: ApiMediaPlanRoute,
+  ApiMediaPlanRoute: ApiMediaPlanRouteWithChildren,
   ApiMediaPlanActivityRoute: ApiMediaPlanActivityRoute,
   ApiMediaPlanLeadsRoute: ApiMediaPlanLeadsRoute,
   ApiMetaDestinationMixRoute: ApiMetaDestinationMixRoute,
@@ -3011,6 +3103,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIngestDatasetRoute: ApiIngestDatasetRoute,
   ApiLandingAttributionEventsRoute: ApiLandingAttributionEventsRoute,
   ApiLandingAttributionSummaryRoute: ApiLandingAttributionSummaryRoute,
+  ApiLinkedinConnectRoute: ApiLinkedinConnectRoute,
+  ApiLinkedinReportRoute: ApiLinkedinReportRoute,
   ApiMIdRoute: ApiMIdRoute,
   ApiMetaCatalogReconcileRoute: ApiMetaCatalogReconcileRoute,
   ApiMetaCredentialHealthRoute: ApiMetaCredentialHealthRoute,

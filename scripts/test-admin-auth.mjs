@@ -101,8 +101,8 @@ assert.equal(verifyHs256("", SECRET, "insights"), null);
 const cookie = issueSessionCookie({ id: "u1", name: "Eyad", email: "e@x.com", role: "manager" });
 assert.ok(cookie.includes("HttpOnly"), "not readable from script");
 assert.ok(cookie.includes("Secure"));
-// The workspace renders this app in an iframe, where a Lax cookie is never sent.
-assert.ok(cookie.includes("SameSite=None"));
+// The workspace now uses a top-level form handoff, not a third-party iframe.
+assert.ok(cookie.includes("SameSite=Lax"));
 
 const value = cookie.slice(cookie.indexOf("=") + 1, cookie.indexOf(";"));
 {

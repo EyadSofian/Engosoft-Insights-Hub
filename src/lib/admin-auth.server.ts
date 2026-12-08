@@ -21,7 +21,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const SESSION_COOKIE = "engosoft_insights_session";
 /** Matches the workspace's own 12h session, and its 5m token TTL. */
-const SESSION_TTL_SECONDS = 12 * 60 * 60;
+const SESSION_TTL_SECONDS = 30 * 60;
 const AUDIENCE = "insights";
 const ISSUER = "engosoft-workspace";
 
@@ -77,6 +77,7 @@ const b64urlToBuffer = (value: string): Buffer =>
 
 export interface SsoClaims {
   sub?: unknown;
+  organizationId?: unknown;
   name?: unknown;
   email?: unknown;
   role?: unknown;
@@ -145,13 +146,10 @@ export function issueSessionCookie(actor: Omit<Actor, "via">): string {
   );
   const signature = toB64url(createHmac("sha256", secret).update(body).digest());
   const value = `${body}.${signature}`;
-  // `SameSite=None` because the workspace renders this app inside an iframe,
-  // where a Lax cookie is never sent. Writes additionally require an explicit
-  // header, so a bare cross-site POST cannot ride along on the cookie.
-  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${SESSION_TTL_SECONDS}`;
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}`;
 }
 
-function readSession(request: Request): Actor | null {
+export function readWorkspaceSession(request: Request): Actor | null {
   const secret = env("ENGOSOFT_SSO_SECRET");
   if (!secret) return null;
   const cookies = request.headers.get("cookie") ?? "";
@@ -165,7 +163,8 @@ function readSession(request: Request): Actor | null {
 
   try {
     const claims = JSON.parse(b64urlToBuffer(body).toString("utf8")) as Record<string, unknown>;
-    if (Number(claims.exp) * 1000 <= Date.now()) return null;
+    if (!Number.isFinite(claims.exp) || Number(claims.exp) * 1000 <= Date.now()) return null;
+    if (typeof claims.id !== "string" || !claims.id.trim()) return null;
     return {
       via: "sso",
       id: String(claims.id ?? ""),
@@ -194,8 +193,11 @@ export function authorizeWrite(request: Request): GuardResult {
     };
   }
 
-  const session = readSession(request);
-  if (session) return { ok: true, actor: session };
+  const session = readWorkspaceSession(request);
+  const qodoOnly = env("DASHBOARD_READ_AUTH") === "qodo";
+  if (session && (!qodoOnly || ["owner", "admin", "super_admin"].includes(session.role))) {
+    return { ok: true, actor: session };
+  }
 
   const expected = env("DASHBOARD_ADMIN_SECRET");
   if (expected) {

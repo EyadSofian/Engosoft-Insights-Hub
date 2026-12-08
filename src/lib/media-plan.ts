@@ -449,7 +449,7 @@ export const DECEMBER_2026_SOURCE = {
 } as const;
 
 export const OCTOBER_2026_SOURCE = {
-  image: "/media-plan/october-2026-source.png",
+  image: "/api/media-plan/source",
   statedTotalLeads: 24_700,
   courseLeads: 4_176,
   websiteLeads: 3_000,
