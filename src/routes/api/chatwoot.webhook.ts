@@ -69,19 +69,40 @@ export const Route = createFileRoute("/api/chatwoot/webhook")({
           return Response.json({ ok: false, error: "Invalid JSON" }, { status: 400 });
         }
         try {
-          const [{ processChatwootAttributionEvent }, { ingestChatwootPhoneWebhook }] =
-            await Promise.all([
-              import("@/lib/chatwoot-attribution.server"),
-              import("@/lib/chatwoot.server"),
-            ]);
-          const attribution = await processChatwootAttributionEvent({
+          const [
+            { recordChatwootAttributionEvent, projectRecordedChatwootAttributionEvent },
+            { ingestChatwootPhoneWebhook },
+            { enqueueChatwootWebhookJob },
+          ] = await Promise.all([
+            import("@/lib/chatwoot-attribution.server"),
+            import("@/lib/chatwoot.server"),
+            import("@/lib/chatwoot-webhook-queue.server"),
+          ]);
+          const input = {
             payload,
             rawBody: raw,
             deliveryId: request.headers.get("x-chatwoot-delivery") || undefined,
-          });
+          };
+          // Only the durable inbox write happens before the answer. Chatwoot sends
+          // every integration's webhooks from one queue, so a slow answer here
+          // delays all of them.
+          const recorded = await recordChatwootAttributionEvent(input);
+          if (recorded.eventId) {
+            enqueueChatwootWebhookJob("attribution", () =>
+              projectRecordedChatwootAttributionEvent(recorded, input),
+            );
+          }
           // Phone evidence remains the independent employee/CRM projection.
-          const phone = await ingestChatwootPhoneWebhook(payload);
-          return Response.json({ ok: true, attribution, phone });
+          enqueueChatwootWebhookJob("phone", () => ingestChatwootPhoneWebhook(payload));
+          return Response.json(
+            {
+              ok: true,
+              queued: true,
+              duplicate: recorded.duplicate,
+              conversationId: recorded.candidate.conversationId,
+            },
+            { status: 202 },
+          );
         } catch (error) {
           const root =
             payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};

@@ -500,10 +500,49 @@ export async function ingestChatwootPhoneWebhook(payload: unknown): Promise<{
     };
   }
 
-  const saved = await readStoredPhoneEvidence().catch(
-    () => new Map<string, { refreshedAt: number; value: ChatwootPhoneConversationEvidence[] }>(),
+  // One writer per phone: the row is read, merged and written back.
+  return withPhoneLock(phoneKey, () =>
+    ingestPhoneEvent({ root, event, conversation, meta, contact, phoneKey, conversationId }),
   );
-  const existingRows = saved.get(phoneKey)?.value ?? phoneEvidenceCache.get(phoneKey)?.value ?? [];
+}
+
+const phoneLocks = new Map<string, Promise<unknown>>();
+
+function withPhoneLock<T>(phoneKey: string, work: () => Promise<T>): Promise<T> {
+  const previous = phoneLocks.get(phoneKey) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(work);
+  phoneLocks.set(phoneKey, next);
+  void next.finally(() => {
+    if (phoneLocks.get(phoneKey) === next) phoneLocks.delete(phoneKey);
+  }).catch(() => undefined);
+  return next;
+}
+
+/** This phone's stored conversations only; never the whole dataset. */
+async function readPhoneEvidence(phoneKey: string): Promise<ChatwootPhoneConversationEvidence[]> {
+  if (!databaseConfigured()) return phoneEvidenceCache.get(phoneKey)?.value ?? [];
+  try {
+    const stored = await readDashboardRow("chatwoot_phone_evidence", { phoneKey });
+    if (stored) return parseStoredPhoneEvidence(stored.row.evidence || "[]");
+  } catch (error) {
+    console.error("[chatwoot-phone] stored evidence unreadable", {
+      message: error instanceof Error ? error.message.slice(0, 200) : "read failed",
+    });
+  }
+  return phoneEvidenceCache.get(phoneKey)?.value ?? [];
+}
+
+async function ingestPhoneEvent(input: {
+  root: Record<string, unknown>;
+  event: string;
+  conversation: Record<string, unknown>;
+  meta: Record<string, unknown> | null;
+  contact: Record<string, unknown> | null;
+  phoneKey: string;
+  conversationId: number;
+}): Promise<{ accepted: boolean; phoneKey: string; conversationId: number | null }> {
+  const { root, event, conversation, meta, contact, phoneKey, conversationId } = input;
+  const existingRows = await readPhoneEvidence(phoneKey);
   const previous = existingRows.find((row) => row.conversationId === conversationId);
   const assignee = object(meta?.assignee);
   const messages = Array.isArray(conversation.messages)
@@ -566,8 +605,18 @@ export async function ingestChatwootPhoneWebhook(payload: unknown): Promise<{
   const rows = [next, ...existingRows.filter((row) => row.conversationId !== conversationId)].sort(
     (left, right) => right.lastActivityAt - left.lastActivityAt,
   );
-  const update = new Map([[phoneKey, rows]]);
-  await persistPhoneEvidence(update);
+  if (databaseConfigured()) {
+    const refreshedAt = new Date().toISOString();
+    await upsertDashboardRow(
+      "chatwoot_phone_evidence",
+      { phoneKey, evidence: JSON.stringify(rows), refreshedAt },
+      refreshedAt,
+    );
+    // Keep the dashboard's shared snapshot current without re-reading every phone.
+    void storedPhoneEvidencePromise
+      ?.then((stored) => stored.set(phoneKey, { refreshedAt: Date.parse(refreshedAt), value: rows }))
+      .catch(() => undefined);
+  }
   phoneEvidenceCache.set(phoneKey, {
     expiresAt: Date.now() + PHONE_EVIDENCE_TTL_MS,
     value: rows,
@@ -1015,6 +1064,8 @@ export async function getChatwootAgentSnapshot(
 import {
   databaseConfigured,
   readDashboardDataset,
+  readDashboardRow,
+  upsertDashboardRow,
   writeDashboardDataset,
 } from "./dashboard-db.server.ts";
 

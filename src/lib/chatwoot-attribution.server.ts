@@ -1083,7 +1083,7 @@ async function syncChatwoot(candidate: NormalizedAttribution, entity: MetaEntity
   }
 }
 
-export async function processChatwootAttributionEvent(input: {
+export interface ChatwootAttributionEventInput {
   payload: unknown;
   rawBody: string;
   deliveryId?: string;
@@ -1093,12 +1093,43 @@ export async function processChatwootAttributionEvent(input: {
    * correlation, and an unknown result records why the evidence is missing.
    */
   replay?: { unknownReason: string };
-}): Promise<{
+}
+
+export interface ChatwootAttributionResult {
   accepted: boolean;
   duplicate: boolean;
   projected: boolean;
   conversationId: number | null;
-}> {
+}
+
+/** An event already in the durable inbox, waiting to be projected. */
+export interface RecordedChatwootAttributionEvent {
+  eventId: number;
+  duplicate: boolean;
+  candidate: ReturnType<typeof normalizeChatwootAttribution>;
+}
+
+export async function processChatwootAttributionEvent(
+  input: ChatwootAttributionEventInput,
+): Promise<ChatwootAttributionResult> {
+  const recorded = await recordChatwootAttributionEvent(input);
+  if (!recorded.eventId)
+    return {
+      accepted: true,
+      duplicate: true,
+      projected: false,
+      conversationId: recorded.candidate.conversationId,
+    };
+  return projectRecordedChatwootAttributionEvent(recorded, input);
+}
+
+/**
+ * The webhook's synchronous part: one durable inbox write, no external calls.
+ * Projection runs afterwards; an event left pending is repaired by reconcile.
+ */
+export async function recordChatwootAttributionEvent(
+  input: ChatwootAttributionEventInput,
+): Promise<RecordedChatwootAttributionEvent> {
   if (!databaseConfigured())
     throw new Error("DATABASE_URL is required for durable webhook ingestion");
   await ensureSchema();
@@ -1138,13 +1169,7 @@ export async function processChatwootAttributionEvent(input: {
       [eventKey, naturalKey],
     );
     eventId = Number(existing.rows[0]?.id || 0);
-    if (!eventId)
-      return {
-        accepted: true,
-        duplicate: true,
-        projected: false,
-        conversationId: candidate.conversationId,
-      };
+    if (!eventId) return { eventId: 0, duplicate: true, candidate };
     await db.query(
       `UPDATE chatwoot_event_inbox
           SET duplicate_deliveries = duplicate_deliveries + 1
@@ -1152,6 +1177,16 @@ export async function processChatwootAttributionEvent(input: {
       [eventId],
     );
   }
+  return { eventId, duplicate, candidate };
+}
+
+/** Claims and projects one recorded event: Meta, CRM and Chatwoot work happen here. */
+export async function projectRecordedChatwootAttributionEvent(
+  recorded: RecordedChatwootAttributionEvent,
+  input: ChatwootAttributionEventInput,
+): Promise<ChatwootAttributionResult> {
+  const { eventId, duplicate, candidate } = recorded;
+  const db = getPool();
   // Exactly one worker/delivery claims a pending or failed event. A crash lease
   // expires after fifteen minutes so the provider's redelivery can repair it.
   const claimed = await db.query(

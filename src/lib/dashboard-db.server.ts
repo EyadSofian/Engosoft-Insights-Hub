@@ -724,6 +724,72 @@ export async function writeDashboardDataset(
   });
 }
 
+/**
+ * One row by its natural key, for hot paths (webhooks) that must not read a
+ * whole dataset. The key is the same one `writeDashboardDataset` stores.
+ */
+export async function readDashboardRow(
+  dataset: DashboardDataset,
+  identity: DashboardRow,
+): Promise<{ row: DashboardRow; syncedAt: string } | null> {
+  if (!databaseConfigured()) return null;
+  await ensureSchema();
+  const key = baseStableKey(dataset, stringRow(identity));
+  const result = await getPool().query<{ row_data: Record<string, unknown>; synced_at: Date }>(
+    `SELECT row_data, synced_at FROM dashboard_rows WHERE dataset = $1 AND stable_key = $2`,
+    [dataset, key],
+  );
+  const found = result.rows[0];
+  return found
+    ? { row: stringRow(found.row_data), syncedAt: new Date(found.synced_at).toISOString() }
+    : null;
+}
+
+/**
+ * Upsert a single keyed row without the dataset-wide advisory lock or a full
+ * count: one statement for the row and one for the sync state. Concurrent
+ * writers of the same key must be serialised by the caller.
+ */
+export async function upsertDashboardRow(
+  dataset: DashboardDataset,
+  input: Record<string, unknown>,
+  syncedAtInput?: string,
+): Promise<{ inserted: boolean }> {
+  if (!databaseConfigured()) return { inserted: false };
+  await ensureSchema();
+  const row = stringRow(input);
+  const key = baseStableKey(dataset, row);
+  const syncedAt =
+    syncedAtInput && Number.isFinite(Date.parse(syncedAtInput))
+      ? new Date(syncedAtInput).toISOString()
+      : new Date().toISOString();
+  const db = getPool();
+  const result = await db.query<{ inserted: boolean }>(
+    `INSERT INTO dashboard_rows
+      (dataset, stable_key, row_data, record_date, source_updated_at, synced_at)
+     VALUES ($1, $2, $3::jsonb, $4::date, $5::timestamptz, $6::timestamptz)
+     ON CONFLICT (dataset, stable_key) DO UPDATE SET
+       row_data = EXCLUDED.row_data,
+       record_date = EXCLUDED.record_date,
+       source_updated_at = EXCLUDED.source_updated_at,
+       synced_at = EXCLUDED.synced_at
+     RETURNING (xmax = 0) AS inserted`,
+    [dataset, key, JSON.stringify(row), recordDate(row), sourceUpdatedAt(row), syncedAt],
+  );
+  const inserted = Boolean(result.rows[0]?.inserted);
+  await db.query(
+    `INSERT INTO dashboard_sync_state (dataset, status, row_count, synced_at, error)
+     VALUES ($1, 'success', 1, $2::timestamptz, '')
+     ON CONFLICT (dataset) DO UPDATE SET
+       status = 'success',
+       error = '',
+       synced_at = GREATEST(dashboard_sync_state.synced_at, EXCLUDED.synced_at),
+       row_count = dashboard_sync_state.row_count + $3`,
+    [dataset, syncedAt, inserted ? 1 : 0],
+  );
+  return { inserted };
+}
+
 export async function markDashboardDatasetFailed(
   dataset: DashboardDataset,
   message: string,
