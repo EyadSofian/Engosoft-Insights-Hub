@@ -39,7 +39,7 @@ import { DateFilter, DateRangePanel } from "./DateFilter";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { NavigationDrawer } from "./NavigationDrawer";
 import { GlobalSearch } from "./GlobalSearch";
-import { EngosoftMark } from "./EngosoftMark";
+import { BackToQodo } from "./BackToQodo";
 
 export interface FiltersResp {
   accounts: {
@@ -305,26 +305,11 @@ export function TopBar({ title }: { title?: string }) {
             "transform var(--dur-chrome) var(--ease-chrome), inset-inline-start var(--dur-chrome) var(--ease-chrome)",
         }}
       >
-        <div className={`flex items-center gap-2 ${compact ? "py-1.5" : "py-2"}`}>
-          {/* Desktop shows the logo in the sidebar; mobile needs branding here.
-              The page title itself lives in each page's DashboardPageHeader, so the bar
-              stays a controls strip and never repeats the heading. */}
-          {/* Below lg: menu, mark and wordmark — the rail's job moves into the
-              drawer. The wordmark gives way first at 320px, never the controls. */}
+        <div className={`flex flex-wrap items-center gap-2 ${compact ? "py-1.5" : "py-2"}`}>
+          {/* Qodo's own header is not present after the top-level SSO handoff. */}
           <div className="flex shrink-0 items-center gap-2 min-w-0">
             <NavigationDrawer />
-            <Link
-              to="/"
-              className="flex shrink-0 items-center gap-2 rounded-lg lg:hidden"
-              aria-label="ENGOSOFT"
-            >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-border bg-white">
-                <EngosoftMark className="h-5 w-5 text-brand" />
-              </span>
-              <span className="engosoft-wordmark hidden text-[16px] text-text min-[360px]:inline sm:text-[18px]">
-                engosoft
-              </span>
-            </Link>
+            <BackToQodo lang={lang} />
             {title && (
               <h1 className="text-base sm:text-lg font-semibold text-text truncate min-w-0">
                 {title}
@@ -335,7 +320,7 @@ export function TopBar({ title }: { title?: string }) {
           {/* Search, channel scope and period are the three decisions readers
               make most often. The utility icons live behind one menu so the
               header reads as a workspace control bar, not a toolbar of orphans. */}
-          <div className="ms-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div className="ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             <GlobalSearch />
             <ChannelPicker />
             <div className="shrink-0">
