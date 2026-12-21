@@ -111,7 +111,7 @@ assert.deepEqual(website.monthly, [
   { month: "2026-08", target: 12000 },
   { month: "2026-10", target: 9000 },
   { month: "2026-11", target: 9000 },
-  { month: "2026-12", target: 10000 },
+  { month: "2026-12", target: 9000 },
 ]);
 assert.equal(website.entry.teamLeader, "Nader Aziz");
 

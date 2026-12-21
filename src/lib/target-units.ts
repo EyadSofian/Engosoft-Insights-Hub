@@ -180,6 +180,7 @@ export function buildTargetUnitRollup(input: TargetUnitMemberInput[]) {
   // the same person's quota twice in a team total.
   input = [...new Map(input.map((member) => [member.employeeId, member])).values()];
   const assigned = new Set<string>();
+  const normalized = (value: string) => normalizePersonName(value).replace(/ramdan/g, "ramadan");
 
   const units: TargetUnitRollup[] = TARGET_UNIT_LAYOUT.map((unit) => {
     const definitions: {
@@ -196,7 +197,19 @@ export function buildTargetUnitRollup(input: TargetUnitMemberInput[]) {
         employeeIds: [],
       });
     }
-    const normalized = (value: string) => normalizePersonName(value).replace(/ramdan/g, "ramadan");
+    if (
+      unit.key === "asmaa" &&
+      input.some(
+        (member) => normalized(member.teamLeader ?? "") === normalized("Asmaa Fathy - Resale"),
+      )
+    ) {
+      definitions.push({
+        key: "asmaa-fathy-resale",
+        nameAr: "فريق أسماء فتحي — إعادة البيع",
+        nameEn: "Asmaa Fathy — Resale",
+        employeeIds: [],
+      });
+    }
     const expectedSupervisor = unit.key === "bahaa" ? "Bahaa Ramadan" : "Asmaa Fathy";
     const leaders: TargetLeaderRollup[] = definitions.map((leader) => {
       const expectedLeader =
@@ -208,7 +221,9 @@ export function buildTargetUnitRollup(input: TargetUnitMemberInput[]) {
               ? "Nader Aziz"
               : leader.key === "nader-aziz-resale"
                 ? "Nader Aziz Resale"
-                : "Asmaa Fathy";
+                : leader.key === "asmaa-fathy-resale"
+                  ? "Asmaa Fathy - Resale"
+                  : "Asmaa Fathy";
       const members = input
         .filter((member) =>
           member.teamLeader !== undefined

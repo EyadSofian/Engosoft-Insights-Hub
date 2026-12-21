@@ -9,43 +9,49 @@ const roster = december.flatMap((row) =>
 );
 const byId = new Map(december.map((row) => [row.employeeId, row]));
 
-describe("December Plan - Mahfouz", () => {
+describe("Revised December plan from 000.xlsx", () => {
   it("reconciles the published employee rows, teams, units and company even with no activity", () => {
     const result = buildTargetUnitRollup(includeTargetRoster([], roster));
     expect(roster).toHaveLength(24);
     expect(roster.filter((row) => row.target > 0)).toHaveLength(20);
     expect(result.units.map((unit) => [unit.key, unit.target])).toEqual([
-      ["bahaa", 70500],
-      ["asmaa", 56500],
+      ["bahaa", 71000],
+      ["asmaa", 54666],
     ]);
     expect(
       result.units.flatMap((unit) =>
         unit.leaders.map((team) => [team.key, team.target, team.members.length]),
       ),
     ).toEqual([
-      ["bahaa-ramadan", 44500, 6],
-      ["ahmed-saeed", 26000, 5],
-      ["nader-aziz", 52000, 8],
-      ["asmaa-fathy", 4500, 5],
+      ["bahaa-ramadan", 48000, 6],
+      ["ahmed-saeed", 23000, 4],
+      ["nader-aziz", 36000, 5],
+      ["asmaa-fathy", 0, 4],
+      ["asmaa-fathy-resale", 18666, 5],
     ]);
-    expect(result.target).toBe(127000);
+    expect(result.target).toBe(125666);
     expect(result.unassigned).toEqual([]);
     expect(result.standalone).toEqual([]);
   });
   it("keeps the source's moves and exact employee attribution without copying old quotas", () => {
     expect(targetIndexForMonth("2026-12").duplicates).toEqual([]);
     expect(targetsByPerson().duplicates).toEqual([]);
-    for (const id of ["602", "630", "635", "sara.abdullah@engosoft.com", "workbook:radwa-samah"])
+    for (const id of ["602", "630", "635", "workbook:radwa-samah"])
       expect(byId.get(id)?.teamLeader).toBe("Ahmed Saeed");
     expect(byId.get("workbook:solaf-ali")).toMatchObject({
-      target: 4500,
-      teamLeader: "Asmaa Fathy",
+      target: 2666,
+      teamLeader: "Asmaa Fathy - Resale",
       supervisor: "Asmaa Fathy",
     });
-    expect(byId.get("workbook:solaf-ali")?.note).toContain("تصحيح إداري");
-    for (const id of ["235", "597", "292", "378"])
-      expect(byId.get(id)).toMatchObject({ target: 4500, teamLeader: "Nader Aziz" });
-    expect(byId.get("632")).toMatchObject({ target: 10000, teamLeader: "Nader Aziz" });
+    expect(byId.get("workbook:solaf-ali")?.note).toContain("000.xlsx");
+    expect(byId.get("235")).toMatchObject({ target: 5000, teamLeader: "Nader Aziz" });
+    for (const id of ["sara.abdullah@engosoft.com", "597", "292", "378"])
+      expect(byId.get(id)).toMatchObject({
+        target: 4000,
+        teamLeader: "Asmaa Fathy - Resale",
+        supervisor: "Asmaa Fathy",
+      });
+    expect(byId.get("632")).toMatchObject({ target: 9000, teamLeader: "Nader Aziz" });
     expect(
       targetIndexForMonth("2026-12").byName.get("mahmoud hassan elsayed amer website")?.employeeId,
     ).toBe("632");

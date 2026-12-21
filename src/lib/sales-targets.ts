@@ -554,37 +554,33 @@ SALES_TARGETS["2026-11"] = [
     })),
 ];
 
-// December Plan - Mahfouz.xlsx, "Dec Plan" A2:E30. The detailed roster and
-// declared team/unit subtotals reconcile to $127,000. The tier estimate at J5
-// uses $8,000 rather than the $10,000 Website quota separately set in B18.
-const DECEMBER_CERTIFICATES = "CFM · PMP · RMP · CMRP";
-const DECEMBER_TECHNICAL = "Décor · BIM · Automotive";
-const DECEMBER_PLAN: [string, number, string, string, string][] = [
-  ["338", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
-  ["346", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
-  ["606", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
-  ["503", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
-  ["238", 8000, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
-  ["482", 4500, "Bahaa Ramadan", "Bahaa Ramadan", DECEMBER_TECHNICAL],
-  ["630", 8000, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_CERTIFICATES],
-  ["602", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
-  ["635", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
-  ["sara.abdullah@engosoft.com", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
-  // Management correction after publication: return Solaf to Asmaa's team.
-  ["workbook:solaf-ali", 4500, "Asmaa Fathy", "Asmaa Fathy", DECEMBER_TECHNICAL],
-  ["workbook:radwa-samah", 4500, "Ahmed Saeed", "Bahaa Ramadan", DECEMBER_TECHNICAL],
-  ["558", 8000, "Nader Aziz", "Asmaa Fathy", DECEMBER_CERTIFICATES],
-  ["632", 10000, "Nader Aziz", "Asmaa Fathy", `Website · ${DECEMBER_CERTIFICATES}`],
-  ["619", 8000, "Nader Aziz", "Asmaa Fathy", DECEMBER_CERTIFICATES],
-  ["631", 8000, "Nader Aziz", "Asmaa Fathy", DECEMBER_CERTIFICATES],
-  ["597", 4500, "Nader Aziz", "Asmaa Fathy", DECEMBER_TECHNICAL],
-  ["235", 4500, "Nader Aziz", "Asmaa Fathy", DECEMBER_TECHNICAL],
-  ["292", 4500, "Nader Aziz", "Asmaa Fathy", DECEMBER_TECHNICAL],
-  ["378", 4500, "Nader Aziz", "Asmaa Fathy", DECEMBER_TECHNICAL],
-  ["workbook:ahmed-salah-aboyazed", 0, "Asmaa Fathy", "Asmaa Fathy", "Resale"],
-  ["4290", 0, "Asmaa Fathy", "Asmaa Fathy", "Resale"],
-  ["642", 0, "Asmaa Fathy", "Asmaa Fathy", "Resale"],
-  ["335", 0, "Asmaa Fathy", "Asmaa Fathy", "2 leads per day"],
+// Revised December sales plan: 000.xlsx · Sheet1 A1:C26.
+// Totals: Bahaa $71,000 + Asmaa $54,666 = $125,666 (20 quotas and four explicit zeros).
+const DECEMBER_PLAN: [string, number, string, string][] = [
+  ["338", 8000, "Bahaa Ramadan", "Bahaa Ramadan"],
+  ["346", 8000, "Bahaa Ramadan", "Bahaa Ramadan"],
+  ["606", 8000, "Bahaa Ramadan", "Bahaa Ramadan"],
+  ["503", 8000, "Bahaa Ramadan", "Bahaa Ramadan"],
+  ["238", 8000, "Bahaa Ramadan", "Bahaa Ramadan"],
+  ["482", 8000, "Bahaa Ramadan", "Bahaa Ramadan"],
+  ["630", 8000, "Ahmed Saeed", "Bahaa Ramadan"],
+  ["602", 5000, "Ahmed Saeed", "Bahaa Ramadan"],
+  ["635", 5000, "Ahmed Saeed", "Bahaa Ramadan"],
+  ["workbook:radwa-samah", 5000, "Ahmed Saeed", "Bahaa Ramadan"],
+  ["632", 9000, "Nader Aziz", "Asmaa Fathy"],
+  ["558", 8000, "Nader Aziz", "Asmaa Fathy"],
+  ["619", 8000, "Nader Aziz", "Asmaa Fathy"],
+  ["631", 6000, "Nader Aziz", "Asmaa Fathy"],
+  ["235", 5000, "Nader Aziz", "Asmaa Fathy"],
+  ["workbook:ahmed-salah-aboyazed", 0, "Asmaa Fathy", "Asmaa Fathy"],
+  ["4290", 0, "Asmaa Fathy", "Asmaa Fathy"],
+  ["642", 0, "Asmaa Fathy", "Asmaa Fathy"],
+  ["335", 0, "Asmaa Fathy", "Asmaa Fathy"],
+  ["sara.abdullah@engosoft.com", 4000, "Asmaa Fathy - Resale", "Asmaa Fathy"],
+  ["workbook:solaf-ali", 2666, "Asmaa Fathy - Resale", "Asmaa Fathy"],
+  ["292", 4000, "Asmaa Fathy - Resale", "Asmaa Fathy"],
+  ["378", 4000, "Asmaa Fathy - Resale", "Asmaa Fathy"],
+  ["597", 4000, "Asmaa Fathy - Resale", "Asmaa Fathy"],
 ];
 const decemberIds = new Set(DECEMBER_PLAN.map(([id]) => id));
 const decemberBasis = new Map(SALES_TARGETS["2026-11"].map((row) => [row.employeeId, row]));
@@ -594,7 +590,7 @@ decemberBasis.set(
   octoberRow("4290", "Ziad Ashraf Abdelwahab", 0, "Asmaa Fathy", "Asmaa Fathy"),
 );
 SALES_TARGETS["2026-12"] = [
-  ...DECEMBER_PLAN.map(([employeeId, target, teamLeader, supervisor, scope]): SalesTarget => {
+  ...DECEMBER_PLAN.map(([employeeId, target, teamLeader, supervisor]): SalesTarget => {
     const previous = decemberBasis.get(employeeId);
     if (!previous) throw new Error(`December employee missing verified identity: ${employeeId}`);
     return {
@@ -608,9 +604,7 @@ SALES_TARGETS["2026-12"] = [
       target,
       teamLeader,
       supervisor,
-      note: `December Plan - Mahfouz.xlsx · Dec Plan · ${scope}${
-        employeeId === "workbook:solaf-ali" ? " · تصحيح إداري: فريق أسماء فتحي" : ""
-      }`,
+      note: "خطة ديسمبر المحدّثة — 000.xlsx · Sheet1 A1:C26",
     };
   }),
   ...SALES_TARGETS["2026-11"]

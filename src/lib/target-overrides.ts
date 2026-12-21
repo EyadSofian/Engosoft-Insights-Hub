@@ -17,7 +17,8 @@ export interface TargetOverride {
 // Edits made after its publication must continue to work normally.
 export const OCTOBER_WORKBOOK_PUBLISHED_AT = "2026-10-03T19:23:00Z";
 export const NOVEMBER_WORKBOOK_PUBLISHED_AT = "2026-11-05T13:32:00Z";
-export const DECEMBER_WORKBOOK_PUBLISHED_AT = "2026-12-02T10:53:00Z";
+// Source revision timestamp from 000.xlsx. Later dashboard edits still apply.
+export const DECEMBER_WORKBOOK_PUBLISHED_AT = "2026-12-21T10:43:22Z";
 const WORKBOOK_PUBLICATIONS: Partial<Record<string, string>> = {
   "2026-10": OCTOBER_WORKBOOK_PUBLISHED_AT,
   "2026-11": NOVEMBER_WORKBOOK_PUBLISHED_AT,
