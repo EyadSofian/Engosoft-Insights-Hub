@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { decideSnapshotRead } from "../src/lib/snapshot-freshness.ts";
+import {
+  decideSnapshotRead,
+  ingestInvalidatesReportingSnapshot,
+} from "../src/lib/snapshot-freshness.ts";
 
 const MIN = 60_000;
 const limits = { ttlMs: 5 * MIN, maxStaleMs: 30 * MIN, stuckRefreshMs: 2 * MIN };
@@ -49,6 +52,10 @@ const at = (cacheAgeMs, over = {}) =>
   assert.equal(at(4 * 60 * MIN), "refresh-and-wait");
   // Even then, join a rebuild in flight rather than starting a competing one.
   assert.equal(at(30 * MIN, { refreshRunning: true, refreshAgeMs: 10_000 }), "join-refresh");
+  assert.equal(
+    at(30 * MIN, { refreshRunning: true, refreshAgeMs: 2 * MIN + 1 }),
+    "refresh-and-wait",
+  );
 }
 
 /* --- a cold process -------------------------------------------------------- */
@@ -67,6 +74,10 @@ const at = (cacheAgeMs, over = {}) =>
     decideSnapshotRead({ ...cold, refreshRunning: true, refreshAgeMs: 800 }, limits),
     "join-refresh",
   );
+  assert.equal(
+    decideSnapshotRead({ ...cold, refreshRunning: true, refreshAgeMs: 2 * MIN + 1 }, limits),
+    "refresh-and-wait",
+  );
 }
 
 /* --- the Refresh button ---------------------------------------------------- */
@@ -81,6 +92,13 @@ const at = (cacheAgeMs, over = {}) =>
     at(0, { force: true, refreshRunning: true, refreshAgeMs: 2 * MIN + 1 }),
     "refresh-and-wait",
   );
+}
+
+for (const dataset of ["sla_calls", "pbx_extensions", "chatwoot_phone_evidence"]) {
+  assert.equal(ingestInvalidatesReportingSnapshot(dataset), false, dataset);
+}
+for (const dataset of ["accounting", "crm", "lost", "meta_ads", "website_sales"]) {
+  assert.equal(ingestInvalidatesReportingSnapshot(dataset), true, dataset);
 }
 
 console.log("snapshot freshness tests passed.");

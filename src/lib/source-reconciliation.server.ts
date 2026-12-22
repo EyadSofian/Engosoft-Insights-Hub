@@ -16,6 +16,11 @@ import { odooCall } from "./odoo.server";
 import { computeTotals, getFiltered } from "./metrics.server";
 import { accountingReportingDate } from "./accounting-policy";
 import { DEFAULT_FX_RATES } from "./fx-rates";
+import { crmStageKeyForExternalId, isCanonicalLost } from "./crm-contract";
+import {
+  DASHBOARD_SALES_EXCLUDED_PRODUCT_CODES,
+  isExcludedFromDashboardProduct,
+} from "./sales-revenue-policy";
 import type { GlobalFilters } from "./types";
 
 export type ReconciliationStatus =
@@ -195,11 +200,9 @@ function nextDay(day: string): string {
 /**
  * How many CRM records Odoo itself counted in the window.
  *
- * This is deliberately `search_count`, not a row read: Odoo's own SQL answers,
- * so the number is independent of how this app classifies the rows it loads.
- * Its dashboard counterpart is the reportable population plus the sources the
- * dashboard excludes from it, which is what makes the exclusion bookkeeping
- * checkable rather than merely asserted.
+ * Count all active records independently in Odoo and add only canonical Lost
+ * archives. Ordinary archives are neither active CRM nor Lost. The dashboard
+ * counterpart adds back its recommendation/broadcast exclusions for the check.
  */
 async function odooCrmRecordsCreated(from: string, to: string): Promise<number> {
   const domain: Domain = [
@@ -213,15 +216,67 @@ async function odooCrmRecordsCreated(from: string, to: string): Promise<number> 
     ["create_date", ">=", cairoStartUtc(from)],
     ["create_date", "<", cairoStartUtc(nextDay(to))],
   ];
-  return odooCall<number>("crm.lead", "search_count", [domain], {
-    context: { active_test: false },
-  });
+  const context = { active_test: false };
+  const [active, archived] = await Promise.all([
+    odooCall<number>("crm.lead", "search_count", [[...domain, ["active", "=", true]]], { context }),
+    searchRead<{
+      id: number;
+      type: string;
+      lost_reason_id: [number, string] | false;
+      stage_id: [number, string] | false;
+      stage_is_lost: boolean;
+    }>(
+      "crm.lead",
+      [...domain, ["active", "=", false]],
+      ["type", "lost_reason_id", "stage_id", "stage_is_lost"],
+      { context },
+    ),
+  ]);
+  const stages = [
+    ...new Set(
+      archived.flatMap((row) =>
+        row.type === "opportunity" && !row.lost_reason_id && !row.stage_is_lost && row.stage_id
+          ? [row.stage_id[0]]
+          : [],
+      ),
+    ),
+  ];
+  const externalIds = stages.length
+    ? await odooCall<Record<string, string | false>>("crm.stage", "get_external_id", [stages], {
+        context,
+      })
+    : {};
+  return (
+    active +
+    archived.filter((row) =>
+      isCanonicalLost({
+        type: row.type,
+        active: false,
+        hasLostReason: Boolean(row.lost_reason_id),
+        stageIsWon: false,
+        stageIsLost:
+          row.stage_is_lost === true ||
+          (!!row.stage_id && crmStageKeyForExternalId(externalIds[row.stage_id[0]]) === "lost"),
+      }),
+    ).length
+  );
 }
 
 interface OdooCollections {
   usd: number;
   invoices: number;
   rows: number;
+}
+
+interface OdooCollectionLine {
+  id: number;
+  move_id: [number, string] | false;
+  move_type: string | false;
+  invoice_date: string | false;
+  payment_date: string | false;
+  currency_id: [number, string] | false;
+  product_id: [number, string] | false;
+  price_total: number;
 }
 
 /**
@@ -236,26 +291,42 @@ interface OdooCollections {
  */
 async function odooCollections(from: string, to: string): Promise<OdooCollections> {
   const cfg = odooConfig();
-  const rows = await searchRead<{
-    id: number;
-    move_id: [number, string] | false;
-    move_type: string | false;
-    invoice_date: string | false;
-    payment_date: string | false;
-    currency_id: [number, string] | false;
-    price_total: number;
-  }>(
-    "account.invoice.report",
-    [
-      ["move_type", "in", ["out_invoice", "out_refund"]],
-      ["state", "=", "posted"],
-      ["invoice_date", ">=", cfg.startDate],
-      ["company_id", "in", cfg.companyIds],
-    ],
-    ["move_id", "move_type", "invoice_date", "payment_date", "currency_id", "price_total"],
-    { context: { active_test: false } },
-  );
+  const [rows, excludedProducts] = await Promise.all([
+    searchRead<OdooCollectionLine>(
+      "account.invoice.report",
+      [
+        ["move_type", "in", ["out_invoice", "out_refund"]],
+        ["state", "=", "posted"],
+        ["invoice_date", ">=", cfg.startDate],
+        ["company_id", "in", cfg.companyIds],
+      ],
+      [
+        "move_id",
+        "move_type",
+        "invoice_date",
+        "payment_date",
+        "currency_id",
+        "product_id",
+        "price_total",
+      ],
+      { context: { active_test: false } },
+    ),
+    searchRead<{ id: number }>(
+      "product.product",
+      [["default_code", "in", [...DASHBOARD_SALES_EXCLUDED_PRODUCT_CODES]]],
+      ["id"],
+      { context: { active_test: false } },
+    ),
+  ]);
+  return sumOdooCollections(rows, new Set(excludedProducts.map((product) => product.id)), from, to);
+}
 
+export function sumOdooCollections(
+  rows: readonly OdooCollectionLine[],
+  excludedProductIds: ReadonlySet<number>,
+  from: string,
+  to: string,
+): OdooCollections {
   const fx: Record<string, number> = {
     USD: 1,
     EGP: 1 / DEFAULT_FX_RATES.EGP,
@@ -284,6 +355,12 @@ async function odooCollections(from: string, to: string): Promise<OdooCollection
       ? cairoDay(row.invoice_date) || cairoDay(row.payment_date)
       : cairoDay(row.payment_date);
     if (!reportedOn || reportedOn < from || reportedOn > to) continue;
+    if (
+      row.product_id &&
+      (excludedProductIds.has(row.product_id[0]) ||
+        isExcludedFromDashboardProduct({ product: row.product_id[1] }))
+    )
+      continue;
     const currency = String(Array.isArray(row.currency_id) ? row.currency_id[1] : "").toUpperCase();
     const flip = isCreditNote && (netByMove.get(move) ?? 0) > 0 ? -1 : 1;
     usd += flip * Number(row.price_total || 0) * (fx[currency] ?? 0);
@@ -560,13 +637,13 @@ async function build(from: string, to: string): Promise<SourceReconciliation> {
       metricId: "crm.records_created",
       label: { ar: "العملاء اللي دخلوا الفترة دي", en: "CRM records created in the period" },
       note: {
-        ar: "كل ليد اتفتح في Odoo في الفترة دي، حتى اللي مش محسوب علينا زي الترشيحات والبرودكاست. عدّيناه من Odoo نفسه وقارناه بالرقم اللي الداشبورد بيعرضه زائد اللي بيستثنيه.",
-        en: "Every lead opened in Odoo in this window, including the sources the dashboard excludes. Counted by Odoo itself and compared with the dashboard's reportable population plus its exclusions.",
+        ar: "السجلات النشطة واللوست المؤكد اللي دخلت في الفترة، من غير الأرشيف العادي. لأغراض المطابقة بنضيف الترشيحات والبرودكاست لرقم الداشبورد.",
+        en: "Active CRM records and canonical Lost archives created in this window, excluding ordinary archives. Recommendations and broadcasts are added back to the dashboard side for this check.",
       },
       period,
       filters,
       sourceSystem: "Odoo",
-      sourceEntity: "crm.lead / search_count",
+      sourceEntity: "crm.lead / active count + canonical Lost archives",
       sourceValue: crmCount instanceof Error ? null : crmCount,
       dashboardValue: dashboardRecordsCreated,
       unit: "count",
@@ -577,8 +654,8 @@ async function build(from: string, to: string): Promise<SourceReconciliation> {
       metricId: "accounting.collections_usd",
       label: { ar: "الفلوس اللي اتحصلت الفترة دي", en: "Collections in the period" },
       note: {
-        ar: "مجموع الفواتير المدفوعة بتاريخ الدفع، بالدولار على سعر الشركة المعتمد، وبعد خصم الإشعارات. قريناها من Odoo على طول، من غير النسخة المخزّنة اللي الداشبورد بيقرأ منها.",
-        en: "Paid invoices by payment date, in USD at the approved business rate, net of credit notes. Read straight from Odoo, bypassing the stored snapshot the dashboard serves.",
+        ar: "صافي الفواتير بتاريخ الدفع بعد الإشعارات، بالدولار على سعر الشركة المعتمد، وبعد استبعاد نفس أكواد المنتجات في الداشبورد. القراءة مباشرة من Odoo.",
+        en: "Paid invoices by payment date, net of credit notes, at the business USD rate and with the same product-code exclusions as the dashboard. Read directly from Odoo.",
       },
       period,
       filters,

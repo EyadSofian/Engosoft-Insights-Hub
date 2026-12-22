@@ -200,6 +200,7 @@ const MAX_STALE_MS = 30 * 60 * 1000;
  * go on serving the same snapshot with nothing on screen to say so.
  */
 const REFRESH_STUCK_MS = 2 * 60 * 1000;
+const ACCOUNTING_READ_UNAVAILABLE = "PostgreSQL accounting: last-good read failed.";
 
 /**
  * Make newly-ingested batches visible without turning the next visitor into a
@@ -937,7 +938,7 @@ async function refreshSnapshot(refreshRemoteSources: boolean): Promise<Snapshot>
     // we cannot choose a fallback or publish a replacement financial snapshot.
     // The outer refresh keeps the previous complete snapshot if it has one.
     if (databaseConfigured() && !accountingStored) {
-      throw new Error("PostgreSQL accounting: last-good read failed.");
+      throw new Error(ACCOUNTING_READ_UNAVAILABLE);
     }
 
     /**
@@ -3189,6 +3190,9 @@ async function refreshSnapshot(refreshRemoteSources: boolean): Promise<Snapshot>
   const previous = cache;
   try {
     const next = await mine;
+    // A timed-out refresh may still return eventually. It can finish its own
+    // request, but it must not replace the snapshot of a newer refresh.
+    if (inflight !== mine) return cache ?? next;
     // If a tab came back empty but a good snapshot is still held, keep serving
     // the stale one rather than blanking the dashboard.
     //
@@ -3236,7 +3240,18 @@ async function refreshSnapshot(refreshRemoteSources: boolean): Promise<Snapshot>
     cache = next;
     return cache;
   } catch (e) {
-    if (previous) return previous;
+    if (previous) {
+      if (e instanceof Error && e.message === ACCOUNTING_READ_UNAVAILABLE && inflight === mine) {
+        // Keep the collection values and their original timestamps. Signal the
+        // failed read instead of making the last valid snapshot look current.
+        cache = {
+          ...previous,
+          fetchErrors: [...new Set([...previous.fetchErrors, ACCOUNTING_READ_UNAVAILABLE])],
+        };
+        return cache;
+      }
+      return previous;
+    }
     throw e;
   } finally {
     if (inflight === mine) inflight = null;

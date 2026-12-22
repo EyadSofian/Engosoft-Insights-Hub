@@ -61,6 +61,11 @@ export type SnapshotAction =
   /** Start a rebuild and wait for it. */
   | "refresh-and-wait";
 
+/** These sources have dedicated reporting reads and are not in loadAllData(). */
+export function ingestInvalidatesReportingSnapshot(dataset: string): boolean {
+  return !["sla_calls", "pbx_extensions", "chatwoot_phone_evidence"].includes(dataset);
+}
+
 export function decideSnapshotRead(
   state: SnapshotFreshness,
   limits: SnapshotLimits,
@@ -88,5 +93,7 @@ export function decideSnapshotRead(
     // starting a competing one.
   }
 
-  return state.refreshRunning ? "join-refresh" : "refresh-and-wait";
+  return state.refreshRunning && state.refreshAgeMs <= limits.stuckRefreshMs
+    ? "join-refresh"
+    : "refresh-and-wait";
 }

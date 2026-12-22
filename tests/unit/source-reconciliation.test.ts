@@ -1,5 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { classify, worstStatus } from "@/lib/source-reconciliation.server";
+import { classify, sumOdooCollections, worstStatus } from "@/lib/source-reconciliation.server";
+
+it("reconciles the Odoo invoice population with the dashboard's exact product exclusions", () => {
+  const base = {
+    move_type: "out_invoice",
+    invoice_date: "2026-12-03",
+    payment_date: "2026-12-04",
+    currency_id: [1, "USD"] as [number, string],
+  };
+  const invoice = (
+    id: number,
+    move: number,
+    productId: number,
+    product: string,
+    price: number,
+  ) => ({
+    ...base,
+    id,
+    move_id: [move, `INV/${move}`] as [number, string],
+    product_id: [productId, product] as [number, string],
+    price_total: price,
+  });
+  expect(
+    sumOdooCollections(
+      [
+        invoice(1, 1, 44, "Excluded without code in label", 650),
+        invoice(2, 2, 45, "[1047] Excluded with code", 400),
+        invoice(3, 2, 46, "Included", 100),
+        invoice(4, 3, 1073, "Internal ID is not the product code", 50),
+      ],
+      new Set([44]),
+      "2026-12-01",
+      "2026-12-21",
+    ),
+  ).toEqual({ usd: 150, rows: 2, invoices: 2 });
+});
 
 describe("reconciliation status", () => {
   it("is green only when the source was actually read", () => {

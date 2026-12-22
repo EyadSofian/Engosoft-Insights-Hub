@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { timingSafeEqual } from "node:crypto";
+import { ingestInvalidatesReportingSnapshot } from "@/lib/snapshot-freshness";
 
 // A `replace` has to arrive in one request: splitting it across several would
 // delete the earlier chunks and leave an incomplete snapshot. So both limits
@@ -154,8 +155,10 @@ export const Route = createFileRoute("/api/ingest/dataset")({
               metadata,
             },
           );
-          const { invalidateDataCache } = await import("@/lib/sheet-cache.server");
-          invalidateDataCache();
+          if (ingestInvalidatesReportingSnapshot(body.dataset)) {
+            const { invalidateDataCache } = await import("@/lib/sheet-cache.server");
+            invalidateDataCache();
+          }
           return Response.json(
             { ok: true, ...result },
             { headers: { "cache-control": "no-store" } },

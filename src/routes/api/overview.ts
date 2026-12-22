@@ -47,32 +47,42 @@ export const Route = createFileRoute("/api/overview")({
             lossReason: row.lossReason,
           })),
         ]);
-        const mediaPlan = await loadMediaPlanSource();
-        const leadTargets = overviewLeadTargets(data, filters, mediaPlan.plans, mediaPlan.error);
-        const spendCoverage = await getAdSpendCoverage({
-          from: filters.from ?? data.snapshot.adsDateMin,
-          to: filters.to ?? data.snapshot.adsDateMax,
-          platform: filters.platform,
-          account: filters.account,
-        });
-        const totals = computeTotals(data);
-        const campaigns = computePerf(data, "campaign");
-        const activity = await computeRecentCampaignActivity(filters, data);
-
         // Same-calendar-dates-last-month window, for the delta on each KPI card. Skipped
         // entirely when that window predates the data — see isPreviousComparable.
         const prevRange = previousPeriod(filters.from, filters.to);
-        const prevComparable = await isPreviousComparable(prevRange);
-        const prevData =
-          prevComparable && prevRange ? await getFiltered({ ...filters, ...prevRange }) : null;
-        const prevSpendCoverage =
-          prevComparable && prevRange
-            ? await getAdSpendCoverage({
-                ...prevRange,
-                platform: filters.platform,
-                account: filters.account,
-              })
-            : null;
+        const prior = async () => {
+          if (!prevRange || !(await isPreviousComparable(prevRange))) return null;
+          const [prevData, prevSpendCoverage] = await Promise.all([
+            getFiltered({ ...filters, ...prevRange }),
+            getAdSpendCoverage({
+              ...prevRange,
+              platform: filters.platform,
+              account: filters.account,
+            }),
+          ]);
+          return { prevData, prevSpendCoverage };
+        };
+        // The live campaign status collector, plans and both coverage windows
+        // are independent. Don't put their network waits end to end.
+        const [mediaPlan, spendCoverage, activity, previous] = await Promise.all([
+          loadMediaPlanSource(),
+          getAdSpendCoverage({
+            from: filters.from ?? data.snapshot.adsDateMin,
+            to: filters.to ?? data.snapshot.adsDateMax,
+            platform: filters.platform,
+            account: filters.account,
+          }),
+          computeRecentCampaignActivity(filters, data),
+          prior(),
+        ]);
+        const leadTargets = overviewLeadTargets(data, filters, mediaPlan.plans, mediaPlan.error);
+        const totals = computeTotals(data);
+        const campaigns = computePerf(data, "campaign");
+        const { prevData, prevSpendCoverage } = previous ?? {
+          prevData: null,
+          prevSpendCoverage: null,
+        };
+        const prevComparable = previous !== null;
         const deltas = prevData ? computeDeltas(totals, computeTotals(prevData)) : {};
         if (!spendCoverage.complete || prevSpendCoverage?.complete === false) {
           for (const key of [
