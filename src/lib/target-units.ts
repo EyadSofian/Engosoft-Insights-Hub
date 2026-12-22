@@ -88,6 +88,7 @@ export interface TargetUnitMemberInput {
   /** Explicitly approved personal sales of a leader; never an invented quota. */
   leaderPersonalSales?: boolean;
   leaderContributionMonth?: string;
+  leaderContributionMonths?: string[];
 }
 
 export interface TargetUnitMember extends TargetUnitMemberInput {
@@ -281,6 +282,7 @@ export interface TargetRollupAgent {
     supervisor: string;
     teamContribution?: {
       month: string;
+      months?: string[];
       teamLeader: string;
       supervisor: string;
       paidRevenue: number;
@@ -325,6 +327,7 @@ export function targetUnitRollupFromAgents(
       supervisor: contribution?.supervisor ?? target.supervisor,
       leaderPersonalSales: Boolean(contribution),
       leaderContributionMonth: contribution?.month,
+      leaderContributionMonths: contribution?.months,
     });
   }
   return buildTargetUnitRollup(includeTargetRoster(activity, roster));

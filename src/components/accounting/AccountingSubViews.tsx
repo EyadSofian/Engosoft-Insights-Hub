@@ -2349,8 +2349,15 @@ function TargetLeaderCard({
 }) {
   const personalSales = leader.members.filter((member) => member.leaderPersonalSales);
   const personalPaid = personalSales.reduce((sum, member) => sum + member.paidRevenue, 0);
-  const personalMonths = [...new Set(personalSales.map((member) => member.leaderContributionMonth))]
-    .filter((month): month is string => Boolean(month))
+  const personalMonths = [
+    ...new Set(
+      personalSales.flatMap(
+        (member) =>
+          member.leaderContributionMonths ??
+          (member.leaderContributionMonth ? [member.leaderContributionMonth] : []),
+      ),
+    ),
+  ]
     .map((month) => monthLabel(month, lang))
     .join(" · ");
   const memberAchievementTone = (achievement: number | null) =>

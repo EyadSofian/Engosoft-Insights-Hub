@@ -4,7 +4,11 @@ import {
   buildTeamPersonalSalesContributions,
   type TeamContributionAmount,
 } from "@/lib/target-team-contributions";
-import { buildTargetUnitRollup, type TargetUnitMemberInput } from "@/lib/target-units";
+import {
+  buildTargetUnitRollup,
+  targetUnitRollupFromAgents,
+  type TargetUnitMemberInput,
+} from "@/lib/target-units";
 
 const paid: TeamContributionAmount[] = [
   {
@@ -112,15 +116,60 @@ describe("approved team leader personal sales", () => {
     const mixed = [
       ...paid,
       { ...paid[0], date: "2026-10-03", amount: 90000 },
-      { ...paid[0], date: "2026-12-03", amount: 70000 },
+      { ...paid[0], date: "2026-12-02", amount: 267.0013083064107, reference: "INVNT/2026/003464" },
     ];
     const c = resolve(mixed, orders, { from: "2026-01-01", to: "2026-12-31" }).get("418")!;
-    expect(c.paidRevenue).toBeCloseTo(1201.5299174965958, 8);
+    expect(c.paidRevenue).toBeCloseTo(1201.5299174965958 + 267.0013083064107, 8);
+    expect(c.months).toEqual(["2026-11", "2026-12"]);
+    expect(c.invoices).toBe(4);
     expect(resolve(mixed, orders, { from: "2026-10-01", to: "2026-10-31" }).size).toBe(0);
-    expect(resolve(mixed, orders, { from: "2026-12-01", to: "2026-12-31" }).size).toBe(0);
+    expect(
+      resolve(mixed, orders, { from: "2026-12-01", to: "2026-12-31" }).get("418")?.paidRevenue,
+    ).toBeCloseTo(267.0013083064107, 8);
     expect(
       resolve(paid, orders, { from: "2026-11-04", to: "2026-11-08" }).get("418")?.paidRevenue,
     ).toBe(0);
     expect(JSON.stringify(SALES_TARGETS["2026-10"])).toBe(historicalBefore);
+  });
+  it("includes December's paid invoice in Nader's team, with no new quota or second company collection", () => {
+    const dec = { from: "2026-12-01", to: "2026-12-22" };
+    const personal = [
+      {
+        salesperson: "Nader Aziz",
+        date: "2026-12-02",
+        amount: 267.0013083064107,
+        reference: "INVNT/2026/003464",
+      },
+    ];
+    const contribution = resolve(personal, [], dec).get("418")!;
+    const decemberRoster = SALES_TARGETS["2026-12"].flatMap((row) =>
+      row.target === null ? [] : [{ ...row, target: row.target }],
+    );
+    const agent = {
+      key: "nader aziz",
+      displayName: "Nader Aziz",
+      paidRevenue: personal[0].amount,
+      orderRevenue: 267,
+      target: {
+        employeeId: "418",
+        target: null,
+        teamLeader: "",
+        supervisor: "",
+        teamContribution: contribution,
+      },
+    };
+    const rollup = targetUnitRollupFromAgents([agent, { ...agent, key: "alias" }], decemberRoster);
+    const unit = rollup.units.find((u) => u.key === "asmaa")!;
+    const team = unit.leaders.find((l) => l.key === "nader-aziz")!;
+    expect(team.target).toBe(36000);
+    expect(team.paidRevenue).toBeCloseTo(personal[0].amount, 8);
+    expect(rollup.paidRevenue).toBeCloseTo(personal[0].amount, 8);
+    expect(unit.paidRevenue).toBeCloseTo(personal[0].amount, 8);
+    expect(rollup.target).toBe(125666);
+    expect(team.members.find((m) => m.employeeId === "418")).toMatchObject({
+      target: null,
+      leaderPersonalSales: true,
+      leaderContributionMonths: ["2026-12"],
+    });
   });
 });
