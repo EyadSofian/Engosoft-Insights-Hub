@@ -933,6 +933,13 @@ async function refreshSnapshot(refreshRemoteSources: boolean): Promise<Snapshot>
       websiteSalesStored,
     ] = storedDatasets.map((dataset) => storedByDataset.get(dataset) ?? null);
 
+    // Unavailable does not mean uninitialized. Until a financial read succeeds
+    // we cannot choose a fallback or publish a replacement financial snapshot.
+    // The outer refresh keeps the previous complete snapshot if it has one.
+    if (databaseConfigured() && !accountingStored) {
+      throw new Error("PostgreSQL accounting: last-good read failed.");
+    }
+
     /**
      * A tab is only allowed to reach the parser as empty when it has *never*
      * held rows. Otherwise an empty read is treated as a failed read and the
@@ -1230,7 +1237,7 @@ async function refreshSnapshot(refreshRemoteSources: boolean): Promise<Snapshot>
     ) => {
       if (!databaseConfigured() || stored?.rows.length || !rows.length) return;
       await writeDashboardDataset(dataset, rows, {
-        mode: "replace",
+        mode: "initialize",
         syncedAt: sourceSyncedAt(rows),
         metadata: { source: "google-migration-bootstrap", sourceTab },
       }).catch(() => {
@@ -1369,7 +1376,7 @@ async function refreshSnapshot(refreshRemoteSources: boolean): Promise<Snapshot>
     // Google migration fallback is removed.
     if (accountingDirectAccepted && databaseConfigured()) {
       await writeDashboardDataset("accounting", directAccountingRows, {
-        mode: "replace",
+        mode: "initialize",
         syncedAt: new Date().toISOString(),
         metadata: {
           source: "odoo-direct",

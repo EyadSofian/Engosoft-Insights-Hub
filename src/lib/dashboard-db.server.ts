@@ -628,7 +628,7 @@ export async function writeDashboardDataset(
   dataset: DashboardDataset,
   inputRows: Record<string, unknown>[],
   options: {
-    mode?: "upsert" | "replace";
+    mode?: "upsert" | "replace" | "initialize";
     syncedAt?: string;
     metadata?: Record<string, unknown>;
   } = {},
@@ -650,6 +650,31 @@ export async function writeDashboardDataset(
       await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [dataset]);
 
       const metadata = { ...(options.metadata ?? {}), contentHash };
+      if (options.mode === "initialize") {
+        // A caller may have observed an empty dataset before a live ingest (or
+        // mistaken an unavailable read for an empty one). Check the actual
+        // rows under the same lock as the live writer; migration data must
+        // never overwrite any part of the durable source.
+        const {
+          rows: [existing],
+        } = await client.query<{ count: string; synced_at: Date | null }>(
+          `SELECT count(*)::text AS count, max(synced_at) AS synced_at
+             FROM dashboard_rows WHERE dataset = $1`,
+          [dataset],
+        );
+        if (existing && Number(existing.count) > 0) {
+          await client.query("COMMIT");
+          return {
+            dataset,
+            receivedRows: inputRows.length,
+            rowCount: Number(existing.count),
+            syncedAt: existing.synced_at?.toISOString() ?? syncedAt,
+            duplicates,
+            writtenRows: 0,
+            unchanged: true,
+          };
+        }
+      }
       if (options.mode === "replace") {
         const existing = await client.query<{ row_count: number; content_hash: string }>(
           `SELECT row_count, metadata->>'contentHash' AS content_hash
