@@ -2,6 +2,7 @@ import type { GlobalFilters, TeamAgg } from "./types";
 import type { FilteredData } from "./metrics.server";
 import { accountingReportingDate } from "./accounting-policy";
 import { normalizePersonName } from "./person-name.ts";
+import { decemberOdooTargetOwner, isDecemberTargetWindow } from "./december-target-identity";
 import { integrationPersonMatchScore } from "./integration-person.ts";
 import {
   MIN_DECIDED_OUTCOMES,
@@ -1152,20 +1153,26 @@ function mergeCallsHubEmployees(
   }
 }
 
-function mergeChatwootAgents(map: Map<string, MutableAgent>, agents: ChatwootAgentMetric[]) {
+function mergeChatwootAgents(
+  map: Map<string, MutableAgent>,
+  agents: ChatwootAgentMetric[],
+  decemberTargets: boolean,
+) {
   for (const source of agents) {
-    const exactKey = normalizePersonName(source.name);
+    const verifiedName = decemberTargets ? source.decemberTargetOwner : undefined;
+    const exactKey = normalizePersonName(verifiedName ?? source.name);
     if (!exactKey) continue;
     const exact = map.get(exactKey);
-    const candidates = exact
-      ? []
-      : [...map.entries()]
-          .map(([candidateKey, candidate]) => ({
-            candidateKey,
-            candidate,
-            score: integrationPersonMatchScore(candidate.name, source.name),
-          }))
-          .filter((candidate) => candidate.score > 0);
+    const candidates =
+      exact || verifiedName
+        ? []
+        : [...map.entries()]
+            .map(([candidateKey, candidate]) => ({
+              candidateKey,
+              candidate,
+              score: integrationPersonMatchScore(candidate.name, source.name),
+            }))
+            .filter((candidate) => candidate.score > 0);
     const bestScore = Math.max(0, ...candidates.map((candidate) => candidate.score));
     const best = candidates.filter((candidate) => candidate.score === bestScore);
     const matched = exact
@@ -1174,7 +1181,7 @@ function mergeChatwootAgents(map: Map<string, MutableAgent>, agents: ChatwootAge
         ? ([best[0].candidateKey, best[0].candidate] as const)
         : null;
     const key = matched?.[0] ?? exactKey;
-    const row = matched?.[1] ?? blank(key, source.name);
+    const row = matched?.[1] ?? blank(key, verifiedName ?? source.name);
     row.chatConversations = source.conversations;
     row.chatResolved = source.resolved;
     row.chatOpenConversations = source.openConversations;
@@ -1634,6 +1641,37 @@ export async function buildAgentAnalytics(
   filters: GlobalFilters,
   teams: TeamAgg[],
 ): Promise<AgentAnalyticsResult> {
+  const decemberTargets = isDecemberTargetWindow(filters.from, filters.to);
+  if (decemberTargets) {
+    // Normalize only the employee report's local view. Source records, sales
+    // date filters and company totals keep their original accounting facts.
+    const owner = <T extends { salesperson: string }>(row: T): T => {
+      const salesperson = decemberOdooTargetOwner(row.salesperson);
+      return salesperson === row.salesperson ? row : { ...row, salesperson };
+    };
+    data = {
+      ...data,
+      crm: data.crm.map(owner),
+      lost: data.lost.map(owner),
+      accounting: data.accounting.map(owner),
+      invoiced: data.invoiced.map(owner),
+      snapshot: {
+        ...data.snapshot,
+        crm: data.snapshot.crm.map(owner),
+        lost: data.snapshot.lost.map(owner),
+      },
+    };
+    teams = teams.map((team) => ({
+      ...team,
+      people: team.people?.map((person) => ({
+        ...person,
+        name: decemberOdooTargetOwner(person.name),
+      })),
+    }));
+    if (filters.salesperson) {
+      filters = { ...filters, salesperson: decemberOdooTargetOwner(filters.salesperson) };
+    }
+  }
   const map = new Map<string, MutableAgent>();
   const availableMonths = new Set<string>();
   const dateBasis = filters.dateBasis === "invoice" ? "invoice" : "payment";
@@ -1771,7 +1809,7 @@ export async function buildAgentAnalytics(
     // distinct from missing configuration instead of disguising a timeout.
     const chatSnapshot = await chatwootPromise;
     if (!chatSnapshot) throw new Error("Chatwoot is not configured");
-    mergeChatwootAgents(map, chatSnapshot.agents);
+    mergeChatwootAgents(map, chatSnapshot.agents, decemberTargets);
     chatwootStatus = {
       ok: true,
       source: chatSnapshot.source,

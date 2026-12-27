@@ -1,6 +1,9 @@
+import { decemberChatwootTargetOwner } from "./december-target-identity";
+
 export interface ChatwootAgentMetric {
   id: number;
   name: string;
+  decemberTargetOwner?: string;
   conversations: number;
   resolved: number;
   /** Current open workload. This comes from Chatwoot's live agent report. */
@@ -999,11 +1002,16 @@ export async function getChatwootAgentSnapshot(
   ]);
 
   const names = new Map<number, string>();
+  const decemberTargetOwners = new Map<number, string>();
   for (const value of Array.isArray(rawAgents) ? rawAgents : []) {
     const row = object(value);
     const id = Number(row?.id);
     const name = String(row?.available_name || row?.name || "").trim();
     if (Number.isFinite(id) && name) names.set(id, name);
+    const targetOwner = decemberChatwootTargetOwner(
+      typeof row?.email === "string" ? row.email : undefined,
+    );
+    if (Number.isFinite(id) && targetOwner) decemberTargetOwners.set(id, targetOwner);
   }
 
   const metricsById = new Map<number, Record<string, unknown>>();
@@ -1045,6 +1053,7 @@ export async function getChatwootAgentSnapshot(
         {
           id,
           name,
+          decemberTargetOwner: decemberTargetOwners.get(id),
           conversations: count(row.conversations_count),
           resolved: count(row.resolved_conversations_count),
           openConversations: count(workload.open),
