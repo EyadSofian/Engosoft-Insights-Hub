@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   decemberChatwootTargetOwner,
   decemberOdooTargetOwner,
+  decemberYeastarTargetOwner,
   isDecemberTargetWindow,
 } from "@/lib/december-target-identity";
 import { targetIndexForMonth } from "@/lib/sales-targets";
@@ -45,6 +46,15 @@ describe("verified December target account identities", () => {
     expect(decemberOdooTargetOwner("Dalia Mohamed Abdelfattah Ibrahim")).toBe(
       "Dalia Mohamed Abdelfattah Ibrahim",
     );
+  });
+
+  it("routes the verified Yeastar extension to Dalia rather than the reused Odoo alias", () => {
+    expect(target(decemberYeastarTargetOwner("3053", "Dalia Mohamed"))).toMatchObject({
+      employeeId: "558",
+      target: 8000,
+    });
+    expect(decemberYeastarTargetOwner("3054", "Dalia Mohamed")).toBeUndefined();
+    expect(decemberYeastarTargetOwner("3053", "Ahmed Shaaban")).toBeUndefined();
   });
 
   it("does not reinterpret earlier, later or mixed-period account names", () => {

@@ -3,6 +3,7 @@
 // through /api/ingest/dataset; no Google Sheet or Supabase read is involved.
 
 import { readDashboardDatasets } from "./dashboard-db.server";
+import { decemberYeastarTargetOwner, isDecemberTargetWindow } from "./december-target-identity";
 import { readSalesReport, type SalesReportRow } from "./sales-report.ts";
 
 export interface SlaRepMonthly {
@@ -120,7 +121,12 @@ async function refresh(): Promise<SlaSnapshot> {
     const day = dateOf(text(call.started_at || call["Started At"]));
     const extension = text(call.extension);
     const mapped = extensionMap.get(extension);
-    const userName = text(call.user_name) || mapped?.userName || "";
+    const rawName = text(call.user_name) || mapped?.userName || "";
+    const verifiedName = isDecemberTargetWindow(day, day) && mapped
+      ? decemberYeastarTargetOwner(extension, mapped.userName) &&
+        decemberYeastarTargetOwner(extension, rawName)
+      : undefined;
+    const userName = verifiedName || rawName;
     const userId = num(call.user_id) || mapped?.userId || 0;
     if (!day || !userName) continue;
     const direction = text(call.direction).toLowerCase();

@@ -29,3 +29,15 @@ const chatwootOwners = new Map([
 export function decemberChatwootTargetOwner(email?: string): string | undefined {
   return chatwootOwners.get(email?.trim().toLowerCase() ?? "");
 }
+
+const daliaPbxOwner = "Dalia Mohamed Abdelfattah Ibrahim";
+
+// Yeastar's directory assigns extension 3053 to Dalia. Its short name must
+// never resolve to the Odoo account with the same label.
+export function decemberYeastarTargetOwner(extension: string, name: string): string | undefined {
+  if (extension !== "3053") return undefined;
+  const key = normalizePersonName(name);
+  return key === "dalia mohamed" || key === normalizePersonName(daliaPbxOwner)
+    ? daliaPbxOwner
+    : undefined;
+}

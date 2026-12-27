@@ -2,7 +2,11 @@ import type { GlobalFilters, TeamAgg } from "./types";
 import type { FilteredData } from "./metrics.server";
 import { accountingReportingDate } from "./accounting-policy";
 import { normalizePersonName } from "./person-name.ts";
-import { decemberOdooTargetOwner, isDecemberTargetWindow } from "./december-target-identity";
+import {
+  decemberOdooTargetOwner,
+  decemberYeastarTargetOwner,
+  isDecemberTargetWindow,
+} from "./december-target-identity";
 import { integrationPersonMatchScore } from "./integration-person.ts";
 import {
   MIN_DECIDED_OUTCOMES,
@@ -1105,16 +1109,20 @@ function mergeSlaRep(map: Map<string, MutableAgent>, rows: SlaRepMonthly[]) {
 function mergeCallsHubEmployees(
   map: Map<string, MutableAgent>,
   employees: CallsHubEmployeeSummary[],
+  decemberTargets: boolean,
 ) {
   for (const source of employees) {
+    const verifiedName = decemberTargets
+      ? decemberYeastarTargetOwner(source.extension, source.name)
+      : undefined;
     const exactKey = normalizePersonName(source.name);
     if (!exactKey) continue;
-    const verifiedKey = yeastarEmployeeCandidateKeys(source.extension, source.name).find((key) =>
-      map.has(key),
-    );
+    const verifiedKey = verifiedName
+      ? normalizePersonName(verifiedName)
+      : yeastarEmployeeCandidateKeys(source.extension, source.name).find((key) => map.has(key));
     const matchedKey = verifiedKey || exactKey;
     const exact = map.get(matchedKey);
-    const candidates = exact
+    const candidates = exact || verifiedName
       ? []
       : [...map.entries()]
           .map(([candidateKey, candidate]) => ({
@@ -1773,7 +1781,7 @@ export async function buildAgentAnalytics(
 
   try {
     const callsSnapshot = await callsSnapshotPromise;
-    mergeCallsHubEmployees(map, callsSnapshot.employees);
+    mergeCallsHubEmployees(map, callsSnapshot.employees, decemberTargets);
     let leadCoverageAvailable = false;
     try {
       const leadCalls = await leadCallsPromise;
