@@ -617,6 +617,16 @@ SALES_TARGETS["2026-12"] = [
       supervisor: "",
       note: "غير مدرج في خطة ديسمبر؛ لا يوجد تارجت أو توزيع فريق منشور",
     })),
+  // Membership approved separately from 000.xlsx. HR 4291 is linked to Odoo user 27919.
+  octoberRow(
+    "4291",
+    "NOURAN SHEHATA BRAHIM",
+    null,
+    "Asmaa Fathy",
+    "Asmaa Fathy",
+    ["Nouran Shehata Ibrahim", "نوران شحاته", "نوران شحاتة"],
+    "عضو في فريق أسماء فتحي بدون تارجت شخصي",
+  ),
 ];
 
 /**

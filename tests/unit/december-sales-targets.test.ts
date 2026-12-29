@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SALES_TARGETS, targetIndexForMonth, targetsByPerson } from "@/lib/sales-targets";
 import { DECEMBER_WORKBOOK_PUBLISHED_AT, isCurrentTargetOverride } from "@/lib/target-overrides";
-import { buildTargetUnitRollup, includeTargetRoster } from "@/lib/target-units";
+import {
+  buildTargetUnitRollup,
+  includeTargetRoster,
+  targetUnitRollupFromAgents,
+} from "@/lib/target-units";
 
 const december = SALES_TARGETS["2026-12"];
 const roster = december.flatMap((row) =>
@@ -64,6 +68,43 @@ describe("Revised December plan from 000.xlsx", () => {
     expect(
       SALES_TARGETS["2026-11"].find((row) => row.employeeId === "workbook:solaf-ali"),
     ).toMatchObject({ target: 2000, teamLeader: "Asmaa Fathy" });
+  });
+  it("shows Nouran in Asmaa's direct team without a quota, with or without activity", () => {
+    const nouran = byId.get("4291")!;
+    expect(nouran).toMatchObject({
+      target: null,
+      teamLeader: "Asmaa Fathy",
+      supervisor: "Asmaa Fathy",
+    });
+    expect(targetIndexForMonth("2026-12").byName.get("nouran shehata brahim")).toBe(nouran);
+    expect(targetIndexForMonth("2026-12").byName.get("nouran shehata ibrahim")).toBe(nouran);
+    expect(targetIndexForMonth("2026-11").byName.has("nouran shehata brahim")).toBe(false);
+    const findMember = (result: ReturnType<typeof targetUnitRollupFromAgents>) =>
+      result.units
+        .find((unit) => unit.key === "asmaa")
+        ?.leaders.find((team) => team.key === "asmaa-fathy")
+        ?.members.find((member) => member.employeeId === "4291");
+    const assignments = [...roster, nouran];
+    const withoutActivity = targetUnitRollupFromAgents([], assignments);
+    expect(findMember(withoutActivity)).toMatchObject({
+      rosterOnly: true,
+      target: null,
+      achievement: null,
+    });
+    const withActivity = targetUnitRollupFromAgents(
+      [{
+        key: "nouran shehata brahim",
+        displayName: "Nouran Shehata Ibrahim",
+        target: nouran,
+        paidRevenue: 500,
+        orderRevenue: null,
+      }],
+      assignments,
+    );
+    expect(findMember(withActivity)).toMatchObject({ target: null, paidRevenue: 500 });
+    expect(withActivity.target).toBe(125666);
+    expect(withActivity.paidRevenue).toBe(0);
+    expect(withActivity.unassigned).toEqual([]);
   });
   it("supersedes old December edits but allows subsequent edits to the new publication", () => {
     const old = {

@@ -83,7 +83,7 @@ export interface TargetUnitMemberInput {
   /** Published assignment for the selected window, not the latest org chart. */
   teamLeader?: string;
   supervisor?: string;
-  /** No matched activity row. Keep the quota, but do not invent performance. */
+  /** No matched activity row. Keep the membership, but do not invent performance. */
   rosterOnly?: boolean;
   /** Explicitly approved personal sales of a leader; never an invented quota. */
   leaderPersonalSales?: boolean;
@@ -101,10 +101,10 @@ export interface TargetRosterAssignment {
   name: string;
   teamLeader: string;
   supervisor: string;
-  target: number;
+  target: number | null;
 }
 
-/** A person with no activity must not disappear with their published quota. */
+/** A person with no activity must not disappear from their published team. */
 export function includeTargetRoster(
   activity: TargetUnitMemberInput[],
   roster: TargetRosterAssignment[] = [],
@@ -314,7 +314,7 @@ export function targetUnitRollupFromAgents(
     const counted =
       target.target !== null ||
       Boolean(contribution) ||
-      (target.teamLeader !== "" && isTargetUnitEmployee(target.employeeId));
+      Boolean(target.teamLeader && target.supervisor);
     if (!counted) continue;
     activity.push({
       key: row.key,

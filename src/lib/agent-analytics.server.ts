@@ -1503,7 +1503,8 @@ function buildTargetCoverage(
   for (const row of agents) {
     const person = byName.get(normalizePersonName(row.name));
     if (!person) continue;
-    const rosterEntry = entryForWindow(person.entry.employeeId) ?? person.entry;
+    const publishedAssignment = entryForWindow(person.entry.employeeId);
+    const rosterEntry = publishedAssignment ?? person.entry;
     const resolved = windowTarget(person.monthly, filters.from, filters.to);
     const { target } = resolved;
     // Achievement always divides by the whole published quota, never by a
@@ -1520,8 +1521,8 @@ function buildTargetCoverage(
     row.target = {
       employeeId: person.entry.employeeId,
       name: rosterEntry.name,
-      teamLeader: rosterEntry.teamLeader,
-      supervisor: rosterEntry.supervisor,
+      teamLeader: target !== null || publishedAssignment ? rosterEntry.teamLeader : "",
+      supervisor: target !== null || publishedAssignment ? rosterEntry.supervisor : "",
       branch: rosterEntry.branch,
       note: rosterEntry.note,
       teamContribution: teamContributions.get(person.entry.employeeId),
@@ -1605,7 +1606,7 @@ function buildTargetCoverage(
     roster:
       companyScope && selectedRosterMonth
         ? (source[selectedRosterMonth] ?? [])
-            .filter((entry) => entry.target !== null)
+            .filter((entry) => entry.target !== null || (entry.teamLeader && entry.supervisor))
             .map((entry) => ({
               employeeId: entry.employeeId,
               name: entry.name,
@@ -1616,7 +1617,7 @@ function buildTargetCoverage(
                   byName.get(normalizePersonName(entry.name))?.monthly ?? [],
                   filters.from,
                   filters.to,
-                ).target ?? entry.target!,
+                ).target ?? entry.target,
             }))
         : [],
     matched: matchedEmployeeIds.size,

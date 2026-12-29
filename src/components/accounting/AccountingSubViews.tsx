@@ -2446,9 +2446,13 @@ function TargetLeaderCard({
                       ? "قائد الفريق · تحصيل شخصي ضمن تحقيق التيم"
                       : "Team leader · personal collections included in team achievement"
                     : member.rosterOnly
-                      ? lang === "ar"
-                        ? "لا يوجد سجل نشاط مطابق في النطاق؛ التارجت محفوظ"
-                        : "No matching activity in scope; quota retained"
+                      ? member.target === null
+                        ? lang === "ar"
+                          ? "لا يوجد سجل نشاط مطابق في النطاق"
+                          : "No matching activity in scope"
+                        : lang === "ar"
+                          ? "لا يوجد سجل نشاط مطابق في النطاق؛ التارجت محفوظ"
+                          : "No matching activity in scope; quota retained"
                       : lang === "ar"
                         ? "افتح أداء الموظف"
                         : "Open employee performance"}
