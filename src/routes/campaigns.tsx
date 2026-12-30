@@ -67,7 +67,6 @@ interface Resp {
   grain: Grain;
   rows: PerfRow[];
   totals: Totals;
-  activity: CampaignActivity;
   unknownAdsetKey: string;
   health: DataHealth;
 }
@@ -264,7 +263,13 @@ function Campaigns() {
   // Declares this page to ENGO Nexus, so "حلل الصفحة دي" and "التاب ده"
   // have something to resolve against. Ids and state only — no figures.
   useRegisterNexusView("campaigns", { tab: "decision" });
-  const { data, isLoading, error, refetch } = useApi<Resp>(`/api/campaigns?grain=${grain}`);
+  const { data, isLoading, error, refetch } = useApi<Resp>(
+    `/api/campaigns?grain=${grain}&section=performance`,
+  );
+  const { data: activity, isError: activityError } = useApi<CampaignActivity>(
+    "/api/campaigns?section=activity",
+    { enabled: Boolean(data) && grain === "campaign" },
+  );
   const { data: websiteChannelData } = useApi<WebsiteChannelData>("/api/website");
 
   if (error) return <ErrorState message={(error as Error).message} onRetry={() => refetch()} />;
@@ -323,7 +328,7 @@ function Campaigns() {
       <CampaignDetail
         row={detailRow}
         rows={data.rows}
-        state={Object.values(data.activity.delivery).find(
+        state={Object.values(activity?.delivery ?? {}).find(
           (entry) =>
             entry.campaignKey === detailRow.campaignKey || entry.campaignKey === detailRow.key,
         )}
@@ -651,7 +656,7 @@ function Campaigns() {
                 unknownAdsetKey={data.unknownAdsetKey}
                 csvPrefix="engosoft"
                 onOpenDetail={grain === "campaign" ? openDetail : undefined}
-                activeCampaignStates={Object.values(data.activity.delivery)}
+                activeCampaignStates={activity ? Object.values(activity.delivery) : undefined}
                 lostAvailable={hasReportableLost(data.health.lostAuthority)}
                 spendAvailable={spend > 0}
                 spendNote={
@@ -664,16 +669,16 @@ function Campaigns() {
                 title={
                   grain === "campaign"
                     ? lang === "ar"
-                      ? "قرار الحملات اللي شغالة دلوقتي"
-                      : "Live campaign decisions"
+                      ? "حملات الفترة المختارة"
+                      : "Campaigns in the selected period"
                     : lang === "ar"
                       ? "تفاصيل الحملة"
                       : "Campaign details"
                 }
                 subtitle={
                   lang === "ar"
-                    ? "ابدأ من هنا: ناجحة، متابعة، ضعيفة، أو بدري للحكم. حملات web-con بتتحسب كتحويلات موقع، مش ليدز CRM."
-                    : "Start here: Successful, Watch, Weak, or Too early. web-con is evaluated as website conversion, not CRM lead generation."
+                    ? "كل حملات الفترة ظاهرة هنا. استخدم «الشغالة دلوقتي» عشان تشوف الحملات اللي المنصة أكدت إنها نشطة."
+                    : "All campaign rows for the selected period are shown here. Use “Running now” to see campaigns confirmed active by the platforms."
                 }
               />
 
@@ -685,7 +690,19 @@ function Campaigns() {
                     : "Platform delivery status, spend against collections, and data notes"
                 }
               >
-                <CampaignActivityPanel activity={data.activity} />
+                {activity ? (
+                  <CampaignActivityPanel activity={activity} />
+                ) : grain === "campaign" ? (
+                  <p role="status" className="text-xs text-text-muted">
+                    {activityError
+                      ? lang === "ar"
+                        ? "حالة التشغيل مش متاحة دلوقتي. جدول الحملات متاح."
+                        : "Live delivery is unavailable. The campaign table is still available."
+                      : lang === "ar"
+                        ? "جاري تحميل حالة التشغيل من المنصات."
+                        : "Loading live delivery status from the platforms."}
+                  </p>
+                ) : null}
                 <OverviewCampaignRecords />
                 <>
                   <SectionTitle

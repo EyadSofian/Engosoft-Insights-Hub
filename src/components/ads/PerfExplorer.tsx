@@ -116,6 +116,7 @@ function buildCsvRow(
 
 type QuickViewKey =
   | "all"
+  | "live"
   | "attributedRevenue"
   | "successful"
   | "watch"
@@ -153,6 +154,16 @@ const QUICK_VIEWS: QuickView[] = [
     ar: "الكل",
     en: "All",
     hint: { ar: "كل الصفوف في النطاق الحالي", en: "Every row in the current scope" },
+    apply: (rows) => rows,
+  },
+  {
+    key: "live",
+    ar: "الشغالة دلوقتي",
+    en: "Running now",
+    hint: {
+      ar: "الحملات المؤكّد نشاطها من المنصات ولها بيانات في الفترة",
+      en: "Campaigns confirmed active by the platforms with data in this period",
+    },
     apply: (rows) => rows,
   },
   {
@@ -396,12 +407,13 @@ export function PerfExplorer({
 
   const decisionMode = grain === "campaign" && activeCampaignStates !== undefined;
   const ownerViewMode =
-    decisionMode && (view === "all" || view === "attention" || isOwnerView(view));
+    decisionMode && (view === "live" || view === "attention" || isOwnerView(view));
   const views = QUICK_VIEWS.filter((v) => {
     if (v.adOnly && grain !== "ad") return false;
     if (v.key === "attributedRevenue" && grain !== "campaign") return false;
     if (decisionMode && (v.key === "bestRoas" || v.key === "worst")) return false;
-    if (!decisionMode && (isOwnerView(v.key) || v.key === "attention")) return false;
+    if (!decisionMode && (isOwnerView(v.key) || v.key === "attention" || v.key === "live"))
+      return false;
     return true;
   });
   const activeView = views.find((v) => v.key === view) ?? views[0];
@@ -422,7 +434,7 @@ export function PerfExplorer({
     for (const row of rows) {
       const state =
         activeCampaignStateByKey.get(row.campaignKey) ?? activeCampaignStateByKey.get(row.key);
-      map.set(row.key, ownerCampaignVerdict(row, rows, state?.startTime, lostAvailable));
+      if (state) map.set(row.key, ownerCampaignVerdict(row, rows, state.startTime, lostAvailable));
     }
     return map;
   }, [activeCampaignStateByKey, lostAvailable, rows]);
@@ -448,7 +460,7 @@ export function PerfExplorer({
   );
   const shown = useMemo(() => {
     const applied = activeView.apply(rows);
-    if (decisionMode && view === "all") {
+    if (grain === "campaign" && view === "live") {
       return applied
         .filter(
           (row) => activeCampaignKeySet.has(row.campaignKey) || activeCampaignKeySet.has(row.key),
@@ -498,6 +510,7 @@ export function PerfExplorer({
     activeCampaignStates,
     activeView,
     decisionMode,
+    grain,
     ownerVerdicts,
     rows,
     view,
@@ -531,7 +544,7 @@ export function PerfExplorer({
   useEffect(() => {
     if (grain !== "campaign")
       setView((current) =>
-        current === "attributedRevenue" || current === "attention" || isOwnerView(current)
+        current === "attributedRevenue" || current === "attention" || current === "live" || isOwnerView(current)
           ? "all"
           : current,
       );
@@ -539,6 +552,8 @@ export function PerfExplorer({
 
   useEffect(() => {
     if (decisionMode && (view === "bestRoas" || view === "worst")) setView("all");
+    if (!decisionMode && (view === "live" || view === "attention" || isOwnerView(view)))
+      setView("all");
   }, [decisionMode, view]);
 
   const relatedRows = useMemo(() => {
@@ -579,7 +594,7 @@ export function PerfExplorer({
   // Four choices on screen for a manager — All, Good, Needs attention, Too
   // early. Every other view still exists, one press away under More filters.
   const PRIMARY_KEYS: QuickViewKey[] = decisionMode
-    ? ["all", "successful", "attention", "early"]
+    ? ["all", "live", "successful", "attention", "early"]
     : ["all"];
   const primaryViews = PRIMARY_KEYS.map((key) => views.find((item) => item.key === key)).filter(
     (item): item is QuickView => Boolean(item),
@@ -601,16 +616,16 @@ export function PerfExplorer({
         }`}
         style={active ? { background: "var(--brand)" } : undefined}
       >
-        {decisionMode && v.key === "all"
+        {grain === "campaign" && onOpenDetail && v.key === "all"
           ? lang === "ar"
-            ? "كل الـLive"
-            : "All live"
+            ? "كل حملات الفترة"
+            : "All period campaigns"
           : v.key === "successful"
             ? lang === "ar"
               ? "جيدة"
               : "Good"
             : v[lang]}
-        {decisionMode && v.key === "all" && (
+        {decisionMode && v.key === "live" && (
           <span className="opacity-75 num">{evaluatedLiveCount}</span>
         )}
         {decisionMode && isOwnerView(v.key) && (
@@ -1458,7 +1473,7 @@ function ChildLevel({
   // needs — asking /api/ads would also recompute per-platform coverage the
   // drawer never shows.
   const { data, isLoading } = useApi<{ rows: PerfRow[] }>(
-    `/api/campaigns?grain=${childGrain}&${scope}`,
+    `/api/campaigns?grain=${childGrain}&section=performance&${scope}`,
   );
 
   const rows = (data?.rows ?? []).slice(0, 25);
